@@ -19,7 +19,7 @@ from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 
 from src import usage
-from src.models import DEFAULT_MODEL
+from src.models import DEFAULT_MODEL, PARSING_MODELS
 from src.export import DEFAULT_FORMATS, FORMATS, export_result
 from src.parse import parse_document
 from src.preprocess import inspect_source as preprocess
@@ -176,8 +176,8 @@ def run_graph(image_path: str, *, start_page: int = 1, end_page: int | None = No
         image_path: PDF or raster source path.
         start_page: One-based first source page.
         end_page: Inclusive last page, or ``None`` for the end of the source.
-        model: Supported Sol model identifier.
-        detailed_layout: Select the detailed Sol response profile.
+        model: Supported parsing model identifier.
+        detailed_layout: Select the detailed parsing response profile.
         on_progress: Optional callback for safe local progress events.
         output_dir: Output directory, or ``None`` for a separate run directory.
         formats: Requested artifact formats; ``None`` selects the UI set.
@@ -194,9 +194,9 @@ def run_graph(image_path: str, *, start_page: int = 1, end_page: int | None = No
         ValueError: If model, policy, formats, or view are unsupported.
 
     Source preprocessing errors may propagate. This function may make paid
-    Sol calls; the rendering view does not change stored extraction.
+    model calls; the rendering view does not change stored extraction.
     """
-    if model != DEFAULT_MODEL:
+    if model not in PARSING_MODELS:
         raise ValueError("Unsupported model")
     if reconcile_policy is not None:
         reconcile_policy.check_active()

@@ -35,6 +35,7 @@ def runner(payload, prompt, **kwargs):
 
 def test_two_stages_share_ten_request_allowance(corpus):
     baseline = evaluation.compare(corpus, "baseline", runner=runner)
+    assert baseline["model"] == "gpt-6.1-sol"
     assert baseline["requests"] == 5 and baseline["phases"] == ["baseline"]
     candidate = evaluation.compare(corpus, "candidate", runner=runner)
     assert candidate["requests"] == 10 and candidate["metric_gate_passed"]

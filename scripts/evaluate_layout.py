@@ -52,7 +52,7 @@ def compare(output: Path, phase: str, *, runner=None) -> dict:
         manifest = dict(requests=0, estimated_cost_usd=0.0, max_requests=10,
                         budget_usd=2.0, reserve_usd=0.20, sources=sources, pages=[],
                         phases=[], stop_reason=None, promoted=False,
-                        model="gpt-6-sol", reasoning="medium", dpi=200, long_edge=1600,
+                        model="gpt-6.1-sol", reasoning="medium", dpi=200, long_edge=1600,
                         max_completion_tokens=8192, max_retries=0, context="empty for both profiles")
     else:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))

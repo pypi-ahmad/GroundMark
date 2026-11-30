@@ -11,7 +11,7 @@ import streamlit as st
 
 from src import usage
 from src import chat
-from src.models import DEFAULT_MODEL
+from src.models import DEFAULT_MODEL, PARSING_MODELS
 from src.graph import run_graph
 from src.markdown import parse_to_html, parse_to_markdown, markdown_bundle
 from src.figures import load_figures
@@ -76,7 +76,11 @@ show_usage()
 st.divider()
 with st.sidebar:
     st.header("Options")
-    st.caption("Model: GPT-6 Sol")
+    selected_model = st.selectbox("Parsing model", PARSING_MODELS, key="parsing_model",
+                                  help="Applies when you click Parse. Chat always uses GPT-6 Luna.")
+    if selected_model not in PARSING_MODELS:
+        st.error("Unsupported parsing model")
+        st.stop()
     detailed_layout = st.checkbox("Detailed layout (experimental)", value=False,
                                  help="Captures heading levels, lists, merged cells, and running headers. The five-page evaluation found new transcription errors, so this is off by default.")
     uploaded = st.file_uploader(
@@ -147,9 +151,9 @@ if st.button("Parse", disabled=not valid_range) and valid_range:
     except Exception as exc:
         st.session_state.pop("layout_readiness", None)
         diagnostic = layout_failure_diagnostic(exc, page=int(start_page), stage="initialization",
-                                               requested_model=DEFAULT_MODEL)
+                                               requested_model=selected_model)
         layout_initialization_failure = diagnostic
-        st.session_state["layout_preparation_error"] = layout_failure_summary(diagnostic) + " Continuing with Sol blocks."
+        st.session_state["layout_preparation_error"] = layout_failure_summary(diagnostic) + " Continuing with the selected parsing model."
         st.warning(st.session_state["layout_preparation_error"])
     if st.session_state.get("layout_readiness"):
         st.caption(layout_ready_summary(st.session_state["layout_readiness"]))
@@ -161,7 +165,7 @@ if st.button("Parse", disabled=not valid_range) and valid_range:
         if event.get("fallback_reason") == "cuda_execution_failed":
             if "cpu_preparation" in event.get("execution_failures", ()):
                 st.session_state.pop("layout_readiness", None)
-                st.session_state["layout_preparation_error"] = "CUDA execution and CPU recovery failed. Continuing with Sol blocks."
+                st.session_state["layout_preparation_error"] = "CUDA execution and CPU recovery failed. Continuing with the selected parsing model."
             elif st.session_state.get("layout_readiness"):
                 st.session_state["layout_readiness"].update(
                     device="cpu", fallback_reason="cuda_execution_failed",
@@ -175,7 +179,7 @@ if st.button("Parse", disabled=not valid_range) and valid_range:
     with st.spinner("Parsing..."):
         try:
             result = run_graph(str(dest), start_page=int(start_page), end_page=end_page,
-                               model=DEFAULT_MODEL, detailed_layout=detailed_layout, on_progress=update_progress,
+                               model=selected_model, detailed_layout=detailed_layout, on_progress=update_progress,
                                original_filename=uploaded.name,
                                layout_initialization_failure=layout_initialization_failure,
                                output_dir=Path(st.session_state["session_files"].name) / "outputs")
@@ -210,7 +214,7 @@ if result:
                      + ". Original Sol content was retained; inspect diagnostics.")
         fallback_pages = [str(d.page) for d in current_parse.page_diagnostics if d.layout_fallback]
         if fallback_pages:
-            st.warning("V3 unavailable; Sol-only layout used/attempted on pages: " + ", ".join(fallback_pages))
+            st.warning("V3 unavailable; model-only layout used/attempted on pages: " + ", ".join(fallback_pages))
         with st.expander("API diagnostics", expanded=False):
             st.json([d.model_dump(exclude_none=True) for d in current_parse.page_diagnostics])
             if any(d.outcome not in {"parsed", "layout_failed", "layout_unavailable"} and not d.filters for d in current_parse.page_diagnostics):

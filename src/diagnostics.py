@@ -101,7 +101,7 @@ def layout_failure_diagnostic(exc: Exception, *, page: int, stage: LayoutStage,
 def layout_failure_summary(diagnostic: PageDiagnostic) -> str:
     """Actionable display text generated only from validated codes."""
     if diagnostic.application_error:
-        return f"Page {diagnostic.page}: application defect ({diagnostic.application_error}); original Sol content retained."
+        return f"Page {diagnostic.page}: application defect ({diagnostic.application_error}); original parsed content retained."
     summary = f"Page {diagnostic.page}: {diagnostic.outcome} ({diagnostic.layout_stage}: {diagnostic.layout_code})"
     if diagnostic.outcome == "layout_unavailable":
         from src.layout_detector import LayoutModelUnavailable

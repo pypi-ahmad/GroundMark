@@ -74,7 +74,7 @@ def max_image_pixels() -> int:
 
 def max_parse_output_tokens() -> int:
     """Return the positive Sol output-token cap; invalid settings raise ConfigError."""
-    return _positive_int("GROUNDMARK_MAX_PARSE_OUTPUT_TOKENS", 16_384)
+    return _positive_int("GROUNDMARK_MAX_PARSE_OUTPUT_TOKENS", 32_768)
 
 
 def max_table_cells() -> int:

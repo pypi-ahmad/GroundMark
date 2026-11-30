@@ -33,13 +33,17 @@ def test_live_schema_requires_all_fields_and_legacy_load_does_not_change_input()
             assert set(item["required"]) == set(item["properties"])
             assert item["additionalProperties"] is False
             assert all("default" not in value for value in item["properties"].values())
-    legacy = document(block("table", table=[["first", "value"]])).model_dump()
+    result = document(block("table", table=[["first", "value"]]))
+    assert result.model == "gpt-6.1-sol"
+    legacy = result.model_dump()
+    legacy["model"] = "gpt-6-sol"
     del legacy["schema_version"]
     del legacy["pages"][0]["blocks"][0]["structure"]
     before = json.dumps(legacy)
     loaded = ParseResult.model_validate(legacy)
     assert json.dumps(legacy) == before
     assert loaded.schema_version == 2
+    assert loaded.model == "gpt-6-sol"
     assert "<td>first</td>" in parse_to_markdown(loaded)
     assert "<th>" not in parse_to_html(loaded)
     with pytest.raises(ValidationError):
@@ -148,7 +152,7 @@ def test_default_extraction_uses_original_contract_and_detailed_is_opt_in(monkey
     calls = []
     monkeypatch.setattr(parse, "_build_llm", lambda **kw: object())
     def invoke(llm, schema, messages, **kwargs):
-        calls.append((schema, messages[0].content[0]["text"]))
+        calls.append((schema, messages[0]["content"][0]["text"]))
         return schema(page=1, width_px=100, height_px=100, blocks=[])
     monkeypatch.setattr(parse, "_invoke_structured", invoke)
     from tests.fake_layout import payload

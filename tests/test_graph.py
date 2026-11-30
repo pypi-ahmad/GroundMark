@@ -76,7 +76,7 @@ def test_overlapping_runs_isolate_usage_and_artifacts(tmp_path, monkeypatch):
 
     def parse(path, **kwargs):
         barrier.wait(timeout=5)
-        usage.record(path, "gpt-6-sol", dict(input_tokens=int(path), output_tokens=1), entries=kwargs["usage_entries"])
+        usage.record(path, "gpt-6.1-sol", dict(input_tokens=int(path), output_tokens=1), entries=kwargs["usage_entries"])
         kwargs["on_progress"](dict(completed=1, total=1, successful=1, failed=0))
         return ParseResult(doc_sha="same", pages=[ParsePage(page=1, width_px=1, height_px=1, blocks=[])])
 
@@ -102,7 +102,7 @@ def test_usage_survives_post_request_failure(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
 
     def fail(path, **kwargs):
-        usage.record("parse_page", "gpt-6-sol", dict(input_tokens=123, output_tokens=10), entries=kwargs["usage_entries"])
+        usage.record("parse_page", "gpt-6.1-sol", dict(input_tokens=123, output_tokens=10), entries=kwargs["usage_entries"])
         raise OSError("artifact write failed")
 
     monkeypatch.setattr(graph_module, "parse_document", fail)
@@ -111,10 +111,11 @@ def test_usage_survives_post_request_failure(tmp_path, monkeypatch):
     assert result["token_usage"][0]["input_tokens"] == 123
 
 
-def test_graph_rejects_other_models_before_preprocessing(monkeypatch):
+@pytest.mark.parametrize("model", ["unsupported-model", "gpt-6-sol"])
+def test_graph_rejects_other_models_before_preprocessing(monkeypatch, model):
     monkeypatch.setattr(graph_module, "preprocess", lambda *a: pytest.fail("Unexpected preprocessing"))
     with pytest.raises(ValueError, match="Unsupported model"):
-        graph_module.run_graph("unused", model="unsupported-model")
+        graph_module.run_graph("unused", model=model)
 
 
 def test_direct_compiled_graph_initializes_run_state(tmp_path, monkeypatch):
@@ -123,12 +124,12 @@ def test_direct_compiled_graph_initializes_run_state(tmp_path, monkeypatch):
 
     def parse(path, **kwargs):
         assert Path(kwargs["output_dir"]).parent == Path("data/parse/runs")
-        usage.record("parse_page", "gpt-6-sol", dict(input_tokens=42, output_tokens=1), entries=kwargs["usage_entries"])
+        usage.record("parse_page", "gpt-6.1-sol", dict(input_tokens=42, output_tokens=1), entries=kwargs["usage_entries"])
         return ParseResult(doc_sha="empty", pages=[])
 
     monkeypatch.setattr(graph_module, "parse_document", parse)
     result = graph_module.build_graph().invoke(dict(image_path=str(FIXTURE_PATH)))
-    assert result["model"] == "gpt-6-sol" and result["run_id"]
+    assert result["model"] == "gpt-6.1-sol" and result["run_id"]
     assert result["token_usage"][0]["input_tokens"] == 42
 
 

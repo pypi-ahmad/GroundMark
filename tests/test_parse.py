@@ -95,7 +95,7 @@ def test_parse_document_keeps_pages_not_rejected_by_content_filter(tmp_path, mon
     assert saved["content_filtered_pages"] == [2]
 
 
-@pytest.mark.parametrize("selected_model", ["gpt-6-sol"])
+@pytest.mark.parametrize("selected_model", ["gpt-6-luna", "gpt-6.1-sol"])
 def test_sequential_outcomes_keep_page_identity_and_context(tmp_path, monkeypatch, selected_model):
     from src.diagnostics import ExtractionCallError, PageDiagnostic
 
@@ -119,12 +119,13 @@ def test_sequential_outcomes_keep_page_identity_and_context(tmp_path, monkeypatc
 
     monkeypatch.setattr(parse_module, "parse_page", fake_parse_page)
     result = parse_module.parse_document("unused", model=selected_model)
+    assert result.model == selected_model
     assert [p.page for p in result.pages] == [1]
     assert result.content_filtered_pages == [3]
     assert [(d.page, d.request_id, d.outcome) for d in result.page_diagnostics] == [
         (1, "req-1", "parsed"), (2, "req-2", "refused"), (3, "req-3", "content_filtered")]
     assert json.loads(Path("data/parse/mixed.json").read_text())["page_diagnostics"][1]["outcome"] == "refused"
-    assert contexts == ["", "Previous heading", "Previous heading"]
+    assert contexts == ["", "", ""]  # document_context accumulation removed in Step 1
 
 
 def test_all_failed_diagnostics_are_saved(tmp_path, monkeypatch):

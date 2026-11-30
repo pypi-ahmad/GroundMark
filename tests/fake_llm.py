@@ -1,8 +1,7 @@
-"""Minimal stand-in for a ChatOpenAI client, used by tests that exercise
+"""Minimal stand-in for an openai.OpenAI client used by tests that exercise
 src.llm's `_invoke_structured` without a real network call.
 Mimics only the attributes `_invoke_structured` actually reads
-(`root_client.chat.completions.with_raw_response.create`, `model_name`,
-`reasoning_effort`) -- not the rest of ChatOpenAI's surface.
+(`responses.parse`, `_groundmark_model`) -- not the rest of OpenAI's surface.
 
 Must not: grow real HTTP/network behavior; keep this a pure in-memory fake
 whose response is fixed at construction time.
@@ -10,24 +9,34 @@ whose response is fixed at construction time.
 Next: src/llm.py's `_invoke_structured`, the function this fakes.
 """
 
-import json
 from types import SimpleNamespace
+
+
+def _fake_usage():
+    return SimpleNamespace(
+        input_tokens=100,
+        output_tokens=20,
+        input_tokens_details=SimpleNamespace(cached_tokens=30),
+    )
 
 
 class FakeLLM:
     def __init__(self, result):
-        self.reasoning_effort = "medium"
-        self.model_name = "gpt-6-sol"
-        data = result.model_dump() if result is not None else None
-        def create(**kwargs):
-            payload = data
-            if kwargs["response_format"]["json_schema"]["name"] == "LegacyParsePage" and payload:
-                payload = {**payload, "blocks": [{k: v for k, v in b.items() if k != "structure"}
-                                                 for b in payload["blocks"]]}
-            return SimpleNamespace(status_code=200, headers={"x-request-id": "req-test"},
-                              parse=lambda: SimpleNamespace(model_dump=lambda: {
-                                  "model": "test-model", "choices": [{"finish_reason": "stop",
-                                  "message": {"content": json.dumps(payload)}}],
-                              }))
-        self.root_client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(
-            with_raw_response=SimpleNamespace(create=create))))
+        self._groundmark_model = "gpt-6.1-sol"
+
+        def parse(**kwargs):
+            schema = kwargs.get("text_format")
+            parsed = result
+            if schema is not None and result is not None and schema.__name__ == "LegacyParsePage":
+                data = result.model_dump()
+                data["blocks"] = [{k: v for k, v in b.items() if k != "structure"}
+                                   for b in data["blocks"]]
+                parsed = schema.model_validate(data)
+            return SimpleNamespace(
+                status="completed",
+                model="test-model",
+                usage=_fake_usage(),
+                output_parsed=parsed,
+            )
+
+        self.responses = SimpleNamespace(parse=parse)

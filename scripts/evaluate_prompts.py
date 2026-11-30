@@ -108,9 +108,6 @@ def run_page(payload: dict, prompt: str, *, max_completion_tokens: int | None = 
                 diagnostics=diagnostics, layout_metadata=layout_metadata,
             )
         llm = _build_llm()
-        if reasoning_effort is not None:
-            llm.reasoning_effort = reasoning_effort
-        llm.root_client = llm.root_client.with_options(max_retries=0, timeout=180)
         text = prompt.format(page_number=payload["page"], total_pages=1,
                              width_px=payload["width"], height_px=payload["height"],
                              document_context="", given_layout=given_layout)
@@ -166,7 +163,7 @@ def main() -> None:
     prompt_files = sorted(args.prompts.glob("*.md"))
     prompt = (args.prompts / "parse-page.md").read_text(encoding="utf-8").rstrip("\r\n")
     args.output.mkdir(parents=True, exist_ok=False)
-    manifest = {"model": MODEL_NAME, "temperature": None, "reasoning": _build_llm().reasoning_effort,
+    manifest = {"model": MODEL_NAME, "temperature": None, "reasoning": "medium",
                 "max_parallel_pages": MAX_PARALLEL_PAGES, "max_retries": 0,
                 "prompts": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in prompt_files},
                 "skipped_content_filtered": sorted(skipped), "pages": []}

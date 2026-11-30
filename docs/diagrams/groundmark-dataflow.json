@@ -18,7 +18,7 @@
     { "id": "input_doc", "type": "external", "label": "Document Input", "sublabel": "PDF / image", "stage": 0, "row": 1, "width": 115, "tag": "source" },
     { "id": "local_layout", "type": "backend", "label": "PP-DocLayoutV3", "sublabel": "ONNX contours / order", "stage": 1, "row": 0 },
     { "id": "rasterizer", "type": "backend", "label": "Rasterizer", "sublabel": "pypdfium2 pages", "stage": 1, "row": 2 },
-    { "id": "sol_engine", "type": "cloud", "label": "gpt-6-sol", "sublabel": "visual extraction", "stage": 2, "row": 1, "tag": "model" },
+    { "id": "sol_engine", "type": "cloud", "label": "Luna / Sol", "sublabel": "visual extraction", "stage": 2, "row": 1, "tag": "model" },
     { "id": "pydantic_val", "type": "backend", "label": "Reconcile", "sublabel": "Sol text + V3 geometry", "stage": 3, "row": 0 },
     { "id": "annotator", "type": "backend", "label": "Annotator", "sublabel": "source page overlays", "stage": 3, "row": 2 },
     { "id": "doc_renders", "type": "database", "label": "Text Formats", "sublabel": "Markdown & HTML", "stage": 4, "row": 0 },

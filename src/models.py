@@ -6,16 +6,17 @@ gateway billing data).
 Must not: silently fall back to a default for an unrecognized model id --
 src/llm.py's `_build_llm` and src/parse.py's `parse_document` both raise
 instead. Sol and Luna are never substituted with another API model. This is
-separate from the parser retaining Sol extraction when local V3 is unavailable.
+separate from the parser retaining model extraction when local V3 is unavailable.
 
 Next: src/usage.py, which turns these rates into a session cost estimate.
 """
 
-DEFAULT_MODEL = "gpt-6-sol"
+DEFAULT_MODEL = "gpt-6.1-sol"
 CHAT_MODEL = "gpt-6-luna"
+PARSING_MODELS = (CHAT_MODEL, DEFAULT_MODEL)
 
 # USD per million tokens: input, cached input, cache write, output.
 MODEL_RATES = {
-    DEFAULT_MODEL: (2.00, 0.20, 2.50, 10.00),
+    DEFAULT_MODEL: (2.00, 0.10, 2.50, 10.00),
     CHAT_MODEL: (0.10, 0.01, 0.125, 0.50),
 }

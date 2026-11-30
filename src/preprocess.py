@@ -21,12 +21,8 @@ from PIL import Image
 
 from src.config import max_image_pixels, max_pages, max_source_bytes
 
-# Matches the resolution used for the live evaluation corpus (see "the same
-# 1600-pixel page rendering" in docs/PROMPT-EVALUATION.md and docs/PROMPTS.md)
-# -- changing this would make those recorded evaluation results non-reproducible
-# without a new evaluation run.
-MAX_LONG_EDGE = 1600
-PDF_DPI = 200
+MAX_LONG_EDGE = 10_000  # effectively no cap; DocLayout reference uses no long-edge limit
+PDF_DPI = 192
 
 _RASTER_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff"}
 

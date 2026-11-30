@@ -38,10 +38,12 @@ def client_for(*bodies):
                   http_client=httpx.Client(transport=httpx.MockTransport(handle))), requests
 
 
-def test_grounded_answer_and_fixed_wire_contract(monkeypatch):
+@pytest.mark.parametrize("parsing_model", ["gpt-6-luna", "gpt-6.1-sol"])
+def test_grounded_answer_and_fixed_wire_contract(monkeypatch, parsing_model):
     monkeypatch.setenv("REASONING_EFFORT", "high")
     client, requests = client_for(draft(), {"approved": True})
-    reply = chat.answer_document_question(document(), "How long is coverage?", client=client)
+    parsed = document().model_copy(update={"model": parsing_model})
+    reply = chat.answer_document_question(parsed, "How long is coverage?", client=client)
     assert reply.status == "answered" and reply.answer == "Coverage lasts 30 days. (p. 2)"
     assert len(reply.usage) == 2 and all(e["model"] == "gpt-6-luna" for e in reply.usage)
     assert len(requests) == 2
@@ -107,13 +109,27 @@ def test_only_recent_accepted_history_is_data():
     assert [t["question"] for t in sent["history"]] == [str(i) for i in range(3, 9)]
 
 
-def test_luna_remains_invalid_for_parser(monkeypatch):
+@pytest.mark.parametrize("model", ["unsupported-model", "gpt-6-sol"])
+def test_unsupported_models_remain_invalid_for_parser(monkeypatch, model):
     from src import parse, llm
     monkeypatch.setattr(parse, "preprocess_pages", lambda *a, **k: pytest.fail("preprocessed"))
     with pytest.raises(ValueError):
-        parse.parse_document("unused", model="gpt-6-luna")
+        parse.parse_document("unused", model=model)
     with pytest.raises(llm.ExtractConfigError):
-        llm._build_llm("gpt-6-luna")
+        llm._build_llm(model)
+
+
+@pytest.mark.parametrize("model", ["gpt-6-luna", "gpt-6.1-sol"])
+def test_parser_client_accepts_both_models(monkeypatch, model):
+    from src import llm
+    monkeypatch.setenv("OPENAI_API_KEY", "test-not-a-real-key")
+    monkeypatch.delenv("REASONING_EFFORT", raising=False)
+    monkeypatch.setattr(llm, "validated_openai_base_url", lambda: None)
+    client = llm._build_llm(model)
+    try:
+        assert client._groundmark_model == model
+    finally:
+        client.close()
 
 
 def test_tables_and_missing_pages():

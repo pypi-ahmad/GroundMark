@@ -454,7 +454,7 @@ class ParseResult(BaseModel):
     content_filtered_pages: list[int] = Field(default_factory=list)
     page_diagnostics: list[PageDiagnostic] = Field(default_factory=list)
     layout_metadata: list[LayoutPageArtifact] = Field(default_factory=list)
-    model: str = "gpt-6-sol"
+    model: str = "gpt-6.1-sol"
 
     @model_validator(mode="after")
     def validate_layout_metadata(self):

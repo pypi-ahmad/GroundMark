@@ -1,10 +1,10 @@
 # GroundMark
 
-GroundMark turns scanned PDFs and images into layout-aware Markdown using `gpt-6-sol`.
+GroundMark turns scanned PDFs and images into layout-aware Markdown using `gpt-6-luna` or `gpt-6.1-sol`.
 
 [GitHub repository](https://github.com/pypi-ahmad/GroundMark)
 
-GroundMark asks Sol to preserve source text and layout, though transcription errors can still occur. The app keeps page, block, and bounding-box data for reading order, annotations, and JSON output. It does not extract business fields, apply a domain schema, or correct values. Document chat answers questions and summarizes parsed pages.
+GroundMark asks the selected parsing model to preserve source text and layout, though transcription errors can still occur. The app keeps page, block, and bounding-box data for reading order, annotations, and JSON output. It does not extract business fields, apply a domain schema, or correct values. Document chat answers questions and summarizes parsed pages.
 
 ![GroundMark architecture: document input, parsing, exports, and document chat](docs/diagrams/groundmark.png)
 
@@ -49,7 +49,7 @@ You can put the variables in a `.env` file in the working folder or pass `--env-
 
 Leave `OPENAI_BASE_URL` unset or blank to use the SDK default. Custom endpoints must use HTTPS; HTTP is accepted only for loopback addresses. Never commit your key. See [.env.example](.env.example) for optional resource limits.
 
-The endpoint must support the app's models and structured visual parsing. Parsing uses `gpt-6-sol`; document chat uses `gpt-6-luna`. Setting a base URL does not change those model names.
+The endpoint must support the app's models and structured visual parsing. Parsing supports `gpt-6-luna` and `gpt-6.1-sol`; document chat always uses `gpt-6-luna`. Setting a base URL does not change those model names.
 
 ### Web UI
 
@@ -77,7 +77,7 @@ Without a format flag, the command writes Markdown and any figure images it refe
 | `--markdown` | Markdown and figure images |
 | `--html` | Self-contained HTML with embedded figures |
 | `--json` | Full extraction, grounding, and page diagnostics |
-| `--annotated-pdf` | PDF with selected V3 contours, Sol boxes, and detector-only overlays |
+| `--annotated-pdf` | PDF with selected V3 contours, parsed boxes, and detector-only overlays |
 | `--annotated-images` | Annotated page PNGs |
 | `--markdown-zip` | ZIP containing the named Markdown file and figures |
 | `--all` | All six formats |
@@ -105,9 +105,9 @@ uv run --extra layout groundmark invoice.pdf output --all
 
 Windows users can also run `run.cmd`, which includes the layout extra and forwards launcher arguments. For development, run `uv run --locked python -m pytest tests -q --import-mode=importlib`. The [Runbook](docs/RUNBOOK.md) covers artifacts, builds, upgrades, and troubleshooting.
 
-GroundMark attempts local PP-DocLayoutV3 analysis before each Sol extraction request. The `layout` extra supplies the runtime dependencies; base imports and offline tests still work without them. First use downloads the pinned official model into the user cache unless an explicit local model directory is configured. The pinned `PaddlePaddle/PP-DocLayoutV3_onnx` export supplies boxes, native order, and decoded mask contours. Preparation verifies CUDA inference, with CPU fallback. A later CUDA execution failure gets one CPU retry; successful recovery retains CPU for later pages. If neither works, or dependencies are absent, extraction continues with Sol blocks and records a safe layout-fallback diagnostic. See [runtime configuration and verification](docs/LAYOUT-V3.md).
+GroundMark attempts local PP-DocLayoutV3 analysis before each parsing request. The `layout` extra supplies the runtime dependencies; base imports and offline tests still work without them. First use downloads the pinned official model into the user cache unless an explicit local model directory is configured. The pinned `PaddlePaddle/PP-DocLayoutV3_onnx` export supplies boxes, native order, and decoded mask contours. Preparation verifies CUDA inference, with CPU fallback. A later CUDA execution failure gets one CPU retry; successful recovery retains CPU for later pages. If neither works, or dependencies are absent, extraction continues with parsed blocks and records a safe layout-fallback diagnostic. See [runtime configuration and verification](docs/LAYOUT-V3.md).
 
-In Streamlit, the first valid Parse click shows “Preparing PP-DocLayoutV3…” and then the actual GPU (CUDA) or CPU device. Uploads and previews do not load the model. Preparation failure shows a warning and continues with Sol; another Parse click retries V3. Failed CPU recovery after a page CUDA failure is latched until process restart. The process keeps one ready model across reruns and uploads. Tab/view changes do not rerun inference. The Detailed layout checkbox remains a separate, experimental Sol structure option.
+In Streamlit, select the Parsing model: `gpt-6-luna` (default) or `gpt-6.1-sol`. Changing this selection preserves the current results and chat until the next Parse click. Python API and CLI defaults remain `gpt-6.1-sol`. The first valid Parse click shows “Preparing PP-DocLayoutV3…” and then the actual GPU (CUDA) or CPU device. Uploads and previews do not load the model. Preparation failure shows a warning and continues with the selected parsing model; another Parse click retries V3. Failed CPU recovery after a page CUDA failure is latched until process restart. The process keeps one ready model across reruns and uploads. Tab/view changes do not rerun inference. The Detailed layout checkbox remains a separate, experimental structure option.
 
 CLI extraction prints readiness, reuse, timings, and each page's outcome to stderr. The UI's Layout summary shows match/review counts; JSON `layout_metadata` retains full evidence. Review counts can overlap accepted matches and do not measure accuracy. Configure `GROUNDMARK_LAYOUT_DEVICE=cpu` for explicit CPU use or leave `auto` for verified CUDA with CPU fallback. `GROUNDMARK_LAYOUT_MODEL_DIR` selects existing pinned files; otherwise the standard Hugging Face cache is used. Restart the process after configuration changes.
 
@@ -115,14 +115,14 @@ CLI extraction prints readiness, reuse, timings, and each page's outcome to stde
 
 - Input preview shows the selected source pages before processing.
 - Markdown has rendered and raw views, plus copy and download controls.
-- Annotated shows matched V3 contours, unmatched Sol boxes, and detector-only regions, with a PDF download.
+- Annotated shows matched V3 contours, unmatched parsed boxes, and detector-only regions, with a PDF download.
 - HTML shows the self-contained rendered output and provides a download.
 - JSON shows the internal layout data with copy and download controls.
 - Chat answers document questions with `gpt-6-luna` at medium reasoning, using short responses and inline page references.
 
 UI artifacts use a per-session temporary directory, cleaned when the upload is replaced or removed. Browser disconnects do not guarantee immediate cleanup or request cancellation; see the [runbook](docs/RUNBOOK.md). CLI extraction writes selected artifacts to the supplied output directory.
 
-Markdown and HTML open in Clean view. Full also shows running headers and footers when Sol has classified them. Both views keep unclassified content. JSON and chat include all extracted content from successful pages; annotations also show unmatched detector regions for inspection. Tables without identified headers keep their first row as data. Figures with valid boxes appear as crops in the previews and HTML. **Download Markdown with images** packages the Markdown and crops in a ZIP.
+Markdown and HTML open in Clean view. Full also shows running headers and footers when the parsing model has classified them. Both views keep unclassified content. JSON and chat include all extracted content from successful pages; annotations also show unmatched detector regions for inspection. Tables without identified headers keep their first row as data. Figures with valid boxes appear as crops in the previews and HTML. **Download Markdown with images** packages the Markdown and crops in a ZIP.
 
 Detailed layout (experimental) adds heading levels, nested lists, checkbox states, merged cells, and page-header/footer roles. It is off by default. In a five-page comparison before V3 integration, mean word-token F1 rose from 95.67% to 95.99%, but source review found new transcription errors. Those results do not measure the V3 path. See [Layout evaluation](docs/LAYOUT-EVALUATION.md) for the results and limits.
 
@@ -130,15 +130,15 @@ Detailed layout (experimental) adds heading levels, nested lists, checkbox state
 
 LangGraph runs a fixed preprocess, parse, and finish sequence. It has no automatic extraction review or correction loop. The default prompt and response contract do not classify running headers or footers, so Clean and Full show the same blocks in default-mode results. Switching views makes no model calls and cannot recover structure the parser did not capture.
 
-Saved JSON records `schema_version: 2`, the extraction profile, and separately validated `layout_metadata` with V3 regions, provenance, and reconciliation evidence. Older JSON without that field still loads. Neither strict Sol response schema includes it. The GUI graph saves the full Markdown and HTML; UI downloads use the selected view. CLI exports use the view chosen with `--view`.
+Saved JSON records `schema_version: 2`, the extraction profile, and separately validated `layout_metadata` with V3 regions, provenance, and reconciliation evidence. Older JSON without that field still loads. Neither strict parsing response schema includes it. The GUI graph saves the full Markdown and HTML; UI downloads use the selected view. CLI exports use the view chosen with `--view`.
 
-GroundMark renders selected pages with the existing 200-DPI/1,600-pixel profile. V3 analyzes the same page image sent to `gpt-6-sol`, and both parsing prompts receive bounded region hints. The image remains the transcription source. After strict response validation, polygon-aware one-to-one assignment applies qualified V3 boxes and native relative order without changing Sol content, IDs, transcription confidence, or semantic structure. Full contours supply matching evidence and blue matched overlays on annotated images and PDFs. Unmatched Sol boxes are red; detector-only regions are amber and add no text. Unusable contours explicitly use V3 AABBs. Crops and rectangle consumers retain the selected AABB envelopes. All exports, figure crops, annotations, and chat evidence use the reconciled pages.
+GroundMark renders selected pages with the existing 200-DPI/1,600-pixel profile. V3 analyzes the same page image sent to the selected parsing model, and both parsing prompts receive bounded region hints. The image remains the transcription source. After strict response validation, polygon-aware one-to-one assignment applies qualified V3 boxes and native relative order without changing parsed content, IDs, transcription confidence, or semantic structure. Full contours supply matching evidence and blue matched overlays on annotated images and PDFs. Unmatched parsed boxes are red; detector-only regions are amber and add no text. Unusable contours explicitly use V3 AABBs. Crops and rectangle consumers retain the selected AABB envelopes. All exports, figure crops, annotations, and chat evidence use the reconciled pages.
 
-Pages run in source order. Each Sol request can include up to 12,000 characters from earlier successful pages. Runtime or unusable-guide failure uses Sol with explicit diagnostics. A reconciliation application defect retains the untouched Sol page and makes the document partial. Unmatched blocks keep their Sol geometry; unmatched V3 regions never invent text. Split/merge matches are allowed with review flags and coverage evidence. Matching thresholds are configurable provisional rules, not measured accuracy claims; see [layout policy](docs/LAYOUT-V3.md). The [completion report](docs/V3-INTEGRATION-COMPLETION.md) separates CPU/CUDA execution and official-decoder checks from still-unmeasured correspondence and reading-order quality, and documents local replay without Sol calls.
+Pages run in source order. Each parsing request can include up to 12,000 characters from earlier successful pages. Runtime or unusable-guide failure uses the selected parsing model with explicit diagnostics. A reconciliation application defect retains the untouched parsed page and makes the document partial. Unmatched blocks keep their parsed geometry; unmatched V3 regions never invent text. Split/merge matches are allowed with review flags and coverage evidence. Matching thresholds are configurable provisional rules, not measured accuracy claims; see [layout policy](docs/LAYOUT-V3.md). The [completion report](docs/V3-INTEGRATION-COMPLETION.md) separates CPU/CUDA execution and official-decoder checks from still-unmeasured correspondence and reading-order quality, and documents local replay without parsing calls.
 
-[LlamaParse](https://developers.llamaindex.ai/llamaparse/parse/getting_started/) describes a parse-first approach. [LandingAI ADE](https://docs.landing.ai/ade/ade-parse-visualize-sample) shows a similar Markdown and annotation workflow. The [GPT-6 Sol page](https://developers.openai.com/api/docs/models/gpt-6-sol) covers the model's capabilities and pricing.
+[LlamaParse](https://developers.llamaindex.ai/llamaparse/parse/getting_started/) describes a parse-first approach. [LandingAI ADE](https://docs.landing.ai/ade/ade-parse-visualize-sample) shows a similar Markdown and annotation workflow. The [GPT-6.1 parsed page](https://developers.openai.com/api/docs/models/gpt-6.1-sol) covers the model's capabilities and pricing.
 
-Supported inputs are PDF, PNG, JPEG, TIFF, and WebP. Parsing accepts only `gpt-6-sol`; chat uses only `gpt-6-luna`.
+Supported inputs are PDF, PNG, JPEG, TIFF, and WebP. Parsing accepts `gpt-6-luna` and `gpt-6.1-sol`; chat uses only `gpt-6-luna`.
 
 Chat reads successfully parsed pages from the current run. It does not read the original files or failed pages. Before showing an answer, the app checks quoted excerpts against the parsed text and makes a separate verification call. Chat refuses unrelated requests and has no tools or browsing. These controls reduce prompt-injection risk, though they cannot prevent every attack. History stays in the browser session and resets when the document, page range, extraction mode, or parse run changes.
 
@@ -149,7 +149,7 @@ uv sync --locked
 uv run --locked python -m pytest tests -q --import-mode=importlib
 ```
 
-The suite uses fake layout runtimes and fake model responses; it needs neither weights nor paid calls. Use `uv run --extra layout` to include V3 after a base-only sync. Without the extra, extraction uses the documented Sol fallback.
+The suite uses fake layout runtimes and fake model responses; it needs neither weights nor paid calls. Use `uv run --extra layout` to include V3 after a base-only sync. Without the extra, extraction uses the documented parsing fallback.
 
 New contributors can start with [onboarding](docs/ONBOARDING.md), then follow the hands-on [zero-to-mastery tutorial](docs/ZERO-TO-MASTERY.md). The [developer guide](docs/DEVELOPER-GUIDE.md) maps the Python modules and their test boundaries; the [contributor runbook](docs/CONTRIBUTOR-RUNBOOK.md) covers a local change and review handoff.
 

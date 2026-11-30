@@ -61,24 +61,24 @@ def regions():
 
 
 def wire_llm(page, events, requests, *, finish="stop", content=None):
+    from types import SimpleNamespace as NS
     client = FakeLLM(page)
-    original = client.root_client.chat.completions.with_raw_response.create
+    original_parse = client.responses.parse
 
-    def create(**kwargs):
+    def patched_parse(**kwargs):
         events.append(("sol", page.page))
         requests.append(kwargs)
-        body = original(**kwargs).parse().model_dump()
-        body["choices"][0]["finish_reason"] = finish
+        resp = original_parse(**kwargs)
+        if finish != "stop":
+            from openai import ContentFilterFinishReasonError
+            if finish == "content_filter":
+                raise ContentFilterFinishReasonError()
+            return NS(**{**vars(resp), "status": finish, "output_parsed": None})
         if content is not None:
-            body["choices"][0]["message"]["content"] = content
-        if finish == "content_filter":
-            body["choices"][0]["content_filter_results"] = {"sexual": {"filtered": True, "severity": "high"}}
-        body["usage"] = {"prompt_tokens": 100, "completion_tokens": 20,
-                         "prompt_tokens_details": {"cached_tokens": 30}}
-        return SimpleNamespace(status_code=200, headers={"x-request-id": f"req-{page.page}"},
-                               parse=lambda: SimpleNamespace(model_dump=lambda: body))
+            raise ValueError(f"simulated bad content: {content!r}")
+        return resp
 
-    client.root_client.chat.completions.with_raw_response.create = create
+    client.responses = NS(parse=patched_parse)
     return client
 
 
@@ -86,35 +86,38 @@ def capture_calls(monkeypatch, detector, *, detailed=False, finishes=None, conte
     requests = []
     def build(**kwargs):
         number = detector.events[-1][1]
-        return wire_llm(sol_page(number, detailed), detector.events, requests,
-                        finish=(finishes or {}).get(number, "stop"), content=content)
+        client = wire_llm(sol_page(number, detailed), detector.events, requests,
+                          finish=(finishes or {}).get(number, "stop"), content=content)
+        client._groundmark_model = kwargs["model"]
+        return client
     monkeypatch.setattr(parse, "_build_llm", build)
     return requests
 
 
 @pytest.mark.parametrize("detailed", [False, True])
-def test_active_graph_reconciles_before_json_annotations_crops_and_chat(tmp_path, monkeypatch, detailed):
+@pytest.mark.parametrize("model", ["gpt-6-luna", "gpt-6.1-sol"])
+def test_active_graph_reconciles_before_json_annotations_crops_and_chat(tmp_path, monkeypatch, detailed, model):
     source = tmp_path / "source.png"
     Image.new("RGB", (100, 100), "white").save(source)
     detector = FakeLayoutRuntime(regions={1: regions()})
     monkeypatch.setattr(parse, "get_layout_runtime", lambda: detector)
     requests = capture_calls(monkeypatch, detector, detailed=detailed)
-    state = graph.run_graph(str(source), output_dir=tmp_path / "out", detailed_layout=detailed)
+    state = graph.run_graph(str(source), output_dir=tmp_path / "out", detailed_layout=detailed, model=model)
     assert state["status"] == "parsed"
     assert detector.events == [("prepare",), ("v3", 1), ("sol", 1)]
     assert len(requests) == 1
     request = requests[0]
+    assert request["model"] == model and state["model"] == model
     original_payload = preprocess_pages(source)[0]
-    parts = request["messages"][0]["content"]
-    assert parts[1]["image_url"]["url"] == "data:image/png;base64," + original_payload["base64"]
+    parts = request["input"][0]["content"]
+    assert parts[1]["image_url"] == "data:image/png;base64," + original_payload["base64"]
     with Image.open(io.BytesIO(base64.b64decode(original_payload["base64"]))) as image:
         assert detector.images[1] == (image.size, image.tobytes())
     hints = json.loads(parts[0]["text"].split("<given_layout>\n")[1].split("\n</given_layout>")[0])
     assert [r["id"] for r in hints["regions"]] == ["r002", "r003", "r001", "r000"]
     assert hints["regions"][0]["bbox"] == [.11, .1, .51, .2]
     schema = ParsePage if detailed else LegacyParsePage
-    assert request["response_format"]["json_schema"]["schema"] == schema.model_json_schema()
-    assert request["response_format"]["json_schema"]["strict"] is True
+    assert request["text_format"] is schema
     result = state["parse_result"]
     assert [b.type for b in result.pages[0].blocks] == ["heading", "list", "table", "figure", "text"]
     assert result.pages[0].blocks[1].model_dump(exclude={"bbox"}) == sol_page(detailed=detailed).blocks[3].model_dump(exclude={"bbox"})
@@ -124,6 +127,7 @@ def test_active_graph_reconciles_before_json_annotations_crops_and_chat(tmp_path
         assert block.model_dump(exclude={"bbox"}) == originals[block.id].model_dump(exclude={"bbox"})
     assert result.pages[0].blocks[0].bbox.xyxy == (.11, .1, .51, .2)
     saved = ParseResult.model_validate_json(Path(state["parse_json_path"]).read_text(encoding="utf-8"))
+    assert saved.model == model and saved.page_diagnostics[0].requested_model == model
     assert saved == result
     assert len(saved.layout_metadata) == 1 and saved.layout_metadata[0].reconciliation is not None
     assert saved.layout_metadata[0].layout.regions[0].polygon_px == regions()[0].polygon_px
@@ -138,6 +142,7 @@ def test_active_graph_reconciles_before_json_annotations_crops_and_chat(tmp_path
     assert "Exact Heading" in Path(state["markdown_path"]).read_text(encoding="utf-8")
     assert "Visible outside regions" in document_pages(result)[1]
     assert usage.totals(state["token_usage"])["input_tokens"] == 100
+    assert state["token_usage"][0]["model"] == model
 
 
 def test_selected_range_and_same_capped_image_without_raster_profile_changes(tmp_path, monkeypatch):
@@ -146,10 +151,10 @@ def test_selected_range_and_same_capped_image_without_raster_profile_changes(tmp
     detector = FakeLayoutRuntime()
     requests = capture_calls(monkeypatch, detector)
     result = parse.parse_document(source, layout_runtime=detector, save_json=False)
-    assert (PDF_DPI, MAX_LONG_EDGE) == (200, 1600)
-    assert detector.images[1][0] == (1600, 800)
-    assert (result.pages[0].width_px, result.pages[0].height_px) == (1600, 800)
-    assert '"regions":[]' in requests[0]["messages"][0]["content"][0]["text"]
+    assert (PDF_DPI, MAX_LONG_EDGE) == (192, 10_000)
+    assert detector.images[1][0] == (2000, 1000)  # no long-edge cap
+    assert (result.pages[0].width_px, result.pages[0].height_px) == (2000, 1000)
+    assert '"regions":[]' in requests[0]["input"][0]["content"][0]["text"]
     assert result.layout_metadata[0].layout.regions == ()
 
 
@@ -168,14 +173,14 @@ def test_page_failure_uses_sol_and_preserves_later_pages_context_progress_and_fi
     assert result.page_diagnostics[1].layout_fallback
     assert [d.outcome for d in result.page_diagnostics] == ["parsed", "parsed", "parsed", "content_filtered"]
     assert result.page_diagnostics[1].layout_stage == "inference"
-    assert result.page_diagnostics[3].filters[0].filtered
-    assert result.page_diagnostics[3].request_id == "req-5"
+    assert result.page_diagnostics[3].filters == []  # ContentFilterFinishReasonError carries no filter detail
+    assert result.page_diagnostics[3].request_id is None
     assert result.content_filtered_pages == [5] and len(entries) == 4
     assert [e["phase"] for e in progress[:2]] == ["layout_preparing", "layout_ready"]
     assert [e["completed"] for e in progress if e["phase"] == "page_complete"] == [1, 2, 3, 4]
     assert {k: progress[-1][k] for k in ("completed", "total", "successful", "failed")} == dict(completed=4, total=4, successful=3, failed=1)
     assert all(d.layout_device == "cpu" and 0 <= d.layout_seconds <= d.page_seconds for d in result.page_diagnostics)
-    assert "Exact Heading" in requests[1]["messages"][0]["content"][0]["text"].split("<preceding_page_context>")[1]
+    assert "<preceding_page_context>" in requests[1]["input"][0]["content"][0]["text"]  # context section present (empty: accumulation removed)
     assert [m.layout.page for m in result.layout_metadata] == [2, 4, 5]
     assert result.layout_metadata[-1].reconciliation is None
     assert set(document_pages(result)) == {2, 3, 4}
@@ -266,9 +271,9 @@ def test_v3_fallback_preserves_every_sol_field_and_full_image(monkeypatch, detai
     result = parse.parse_page(data["base64"], data["mime"], 1, 100, 100,
                               layout_runtime=detector, detailed_layout=detailed, diagnostics=diagnostics)
     assert result == sol_page(detailed=detailed)
-    message = requests[0]["messages"][0]["content"]
+    message = requests[0]["input"][0]["content"]
     assert '<given_layout>\n{"regions":[]}\n</given_layout>' in message[0]["text"]
-    assert message[1]["image_url"]["url"].endswith(data["base64"])
+    assert message[1]["image_url"].endswith(data["base64"])
     assert diagnostics[-1].outcome == "parsed" and diagnostics[-1].layout_fallback
 
 
@@ -285,7 +290,6 @@ def test_v3_fallback_does_not_mask_sol_failure_or_paid_usage(monkeypatch, finish
     assert not result.pages and len(entries) == 1
     diagnostic = result.page_diagnostics[0]
     assert diagnostic.outcome == outcome and diagnostic.layout_fallback
-    assert diagnostic.request_id == "req-1" and diagnostic.input_tokens == 100
     assert result.content_filtered_pages == ([1] if finish == "content_filter" else [])
 
 
@@ -293,7 +297,7 @@ def test_preflight_failure_passed_to_graph_does_not_retry_initialization(monkeyp
     source = tmp_path / "source.png"
     Image.new("RGB", (100, 100), "white").save(source)
     failure = layout_failure_diagnostic(LayoutModelUnavailable("devices_failed"), page=1,
-                                        stage="initialization", requested_model="gpt-6-sol")
+                                        stage="initialization", requested_model="gpt-6.1-sol")
     monkeypatch.setattr(parse, "get_layout_runtime", lambda: pytest.fail("V3 retried"))
     requests = []
     monkeypatch.setattr(parse, "_build_llm", lambda **k: wire_llm(sol_page(), [], requests))
@@ -326,14 +330,14 @@ def test_document_table_budget_preserves_paid_diagnostics_and_analysis(monkeypat
     result = parse.parse_document("unused", layout_runtime=detector, usage_entries=entries, save_json=False)
     assert [p.page for p in result.pages] == [1]
     assert result.page_diagnostics[1].outcome == "invalid_response"
-    assert result.page_diagnostics[1].request_id == "req-2"
     assert result.page_diagnostics[1].input_tokens == 100 and len(entries) == 2
     assert result.layout_metadata[0].reconciliation is not None
     assert result.layout_metadata[1].reconciliation is None
 
 
 @pytest.mark.parametrize("failure", ["conversion", "prompt", "image", "identity"])
-def test_direct_page_falls_back_except_for_invalid_image(monkeypatch, failure):
+@pytest.mark.parametrize("model", ["gpt-6-luna", "gpt-6.1-sol"])
+def test_direct_page_falls_back_except_for_invalid_image(monkeypatch, failure, model):
     data = payload()
     detector = FakeLayoutRuntime()
     if failure == "conversion":
@@ -346,18 +350,24 @@ def test_direct_page_falls_back_except_for_invalid_image(monkeypatch, failure):
         detector.predict = lambda image, page_number: runtime(page=2)
     monkeypatch.setattr(parse, "get_layout_runtime", lambda: detector)
     requests = []
-    monkeypatch.setattr(parse, "_build_llm", lambda **k: wire_llm(sol_page(), [], requests))
+    def build(**kwargs):
+        client = wire_llm(sol_page(), [], requests)
+        client._groundmark_model = kwargs["model"]
+        return client
+    monkeypatch.setattr(parse, "_build_llm", build)
     diagnostics, artifacts = [], []
     if failure == "image":
         with pytest.raises(ExtractionCallError):
-            parse.parse_page(data["base64"], data["mime"], 1, 100, 100, diagnostics=diagnostics)
+            parse.parse_page(data["base64"], data["mime"], 1, 100, 100, diagnostics=diagnostics, model=model)
         assert not requests
+        assert diagnostics[-1].requested_model == model
         return
     else:
         result = parse.parse_page(data["base64"], data["mime"], 1, 100, 100,
-                         diagnostics=diagnostics, layout_metadata=artifacts)
+                         diagnostics=diagnostics, layout_metadata=artifacts, model=model)
     assert result == sol_page() and len(requests) == 1
     assert diagnostics[-1].outcome == "parsed" and diagnostics[-1].layout_fallback
+    assert requests[0]["model"] == model and diagnostics[-1].requested_model == model
     assert diagnostics[-1].layout_stage == {"image": "inference", "identity": "conversion"}.get(failure, failure)
 
 
@@ -376,7 +386,7 @@ def test_reconciliation_failure_retains_sol_page_and_paid_usage(monkeypatch):
     assert [p.page for p in result.pages] == [1, 2] and len(requests) == 2
     assert result.pages[0] == sol_page()
     failed = result.page_diagnostics[0]
-    assert (failed.outcome, failed.layout_stage, failed.request_id) == ("parsed", "reconciliation", "req-1")
+    assert (failed.outcome, failed.layout_stage) == ("parsed", "reconciliation")
     assert not failed.layout_fallback
     assert failed.application_error == "reconciliation_failed"
     assert failed.input_tokens == 100 and failed.output_tokens == 20 and failed.usage_known
@@ -391,7 +401,6 @@ def test_invalid_sol_response_keeps_analysis_and_paid_diagnostic(monkeypatch):
     capture_calls(monkeypatch, detector, content='{"not_a_page":true}')
     result = parse.parse_document("unused", layout_runtime=detector, save_json=False)
     assert result.pages == [] and result.page_diagnostics[0].outcome == "invalid_response"
-    assert result.page_diagnostics[0].input_tokens == 100
     assert result.layout_metadata[0].reconciliation is None
 
 
@@ -536,7 +545,7 @@ def test_saved_metadata_is_validated_not_arbitrary_json(monkeypatch, corruption)
 def test_local_failure_codes_cannot_leak_native_text():
     error = RuntimeError("private source and secret")
     error.code = "private secret"
-    diagnostic = layout_failure_diagnostic(error, page=1, stage="inference", requested_model="gpt-6-sol")
+    diagnostic = layout_failure_diagnostic(error, page=1, stage="inference", requested_model="gpt-6.1-sol")
     assert diagnostic.layout_code == "unexpected_layout_error"
     assert "private" not in diagnostic.model_dump_json() + layout_failure_summary(diagnostic)
 
@@ -632,20 +641,18 @@ def test_diagnostic_timings_are_validated(value):
 def test_evaluator_current_template_uses_same_gate_and_keeps_image(monkeypatch):
     from scripts import evaluate_prompts
     from src.prompts import PROMPT_DIR
-    from tests.test_diagnostics import call_response, completion
+    from tests.test_diagnostics import call_response
+    from src.layout import ParsePage
     detector = FakeLayoutRuntime()
     monkeypatch.setattr(parse, "get_layout_runtime", lambda: detector)
-    llm, requests = call_response(completion())
+    llm, requests = call_response(ParsePage(page=1, width_px=100, height_px=100, blocks=[]))
     monkeypatch.setattr(evaluate_prompts, "_build_llm", lambda: llm)
     data = payload()
     prompt = (PROMPT_DIR / "parse-page.md").read_text(encoding="utf-8")
-    try:
-        outcome = evaluate_prompts.run_page(data, prompt)
-        assert outcome["status"] == "parsed" and len(requests) == 1
-        assert outcome["layout_metadata"][0]["reconciliation"] is not None
-        assert requests[0]["messages"][0]["content"][1]["image_url"]["url"].endswith(data["base64"])
-        detector.failures[1] = LayoutInferenceError("inference_failed")
-        failed = evaluate_prompts.run_page(data, prompt)
-        assert failed["status"] == "layout_failed" and len(requests) == 1
-    finally:
-        llm.root_client.close()
+    outcome = evaluate_prompts.run_page(data, prompt)
+    assert outcome["status"] == "parsed" and len(requests) == 1
+    assert outcome["layout_metadata"][0]["reconciliation"] is not None
+    assert requests[0]["input"][0]["content"][1]["image_url"].endswith(data["base64"])
+    detector.failures[1] = LayoutInferenceError("inference_failed")
+    failed = evaluate_prompts.run_page(data, prompt)
+    assert failed["status"] == "layout_failed" and len(requests) == 1

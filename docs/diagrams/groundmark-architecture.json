@@ -13,7 +13,7 @@
     { "id": "luna_model", "type": "cloud", "label": "gpt-6-luna", "sublabel": "Draft + Verify", "pos": [230, 500], "size": [120, 60] },
     { "id": "graph_coord", "type": "backend", "label": "Render pages", "sublabel": "200 DPI / 1600 px", "pos": [420, 290], "size": [120, 60] },
     { "id": "preprocessor", "type": "backend", "label": "PP-DocLayoutV3", "sublabel": "ONNX contours / order", "pos": [600, 290], "size": [120, 60] },
-    { "id": "sol_model", "type": "cloud", "label": "gpt-6-sol", "sublabel": "Image transcription", "pos": [780, 70], "size": [120, 60] },
+    { "id": "sol_model", "type": "cloud", "label": "Luna / Sol", "sublabel": "Image transcription", "pos": [780, 70], "size": [120, 60] },
     { "id": "parser_core", "type": "backend", "label": "Page parser", "sublabel": "Validate + match", "pos": [780, 290], "size": [120, 60] },
     { "id": "renderer", "type": "backend", "label": "Artifact Renderer", "sublabel": "Markdown & HTML", "pos": [960, 70], "size": [120, 60] },
     { "id": "layout_contract", "type": "backend", "label": "ParseResult", "sublabel": "Blocks + V3 artifact", "pos": [960, 290], "size": [120, 60] },

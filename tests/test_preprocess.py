@@ -107,7 +107,7 @@ def test_resolution_profiles_and_no_raster_upscaling(tmp_path):
     Image.new("RGB", (1000, 2000), "white").save(source, "PDF")
     baseline = preprocess_pages(source)[0]
     candidate = preprocess_pages(source, pdf_dpi=300, max_long_edge=3200)[0]
-    assert (baseline["width"], baseline["height"]) == (800, 1600)
+    assert (baseline["width"], baseline["height"]) == (2667, 5334)  # 192 DPI, no long-edge cap
     assert (candidate["width"], candidate["height"]) == (1600, 3200)
     raster = tmp_path / "small.png"
     Image.new("RGB", (100, 200)).save(raster)

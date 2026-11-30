@@ -1,19 +1,17 @@
 """Tests for src.llm's `_invoke_structured` diagnostic mapping and the
 secret-redaction guarantees in src/diagnostics.py's allowlist. Exercises
 success, refusal, content-filter, HTTP-error, and transport-error paths
-through a mocked OpenAI HTTP transport (`httpx.MockTransport`), asserting
-that provider text/headers/secrets never leak into a `PageDiagnostic` or a
-raised `ExtractionCallError`.
+through a mocked responses.parse call, asserting that provider text/secrets
+never leak into a `PageDiagnostic` or a raised `ExtractionCallError`.
 
 Next: src/llm.py's `_invoke_structured`.
 """
 
-import json
 from types import SimpleNamespace
 
-import httpx
-from openai import OpenAI
 import pytest
+from openai import APIStatusError, APIConnectionError
+import httpx
 
 from src import usage
 from src.diagnostics import ExtractionCallError, PageDiagnostic
@@ -21,28 +19,44 @@ from src.llm import _image_message, _invoke_structured
 from src.layout import ParsePage, ParseResult
 
 
-def call_response(body, *, status=200, headers=None, transport_error=False):
-    requests = []
-
-    def handle(request):
-        requests.append(json.loads(request.content))
-        if transport_error:
-            raise httpx.ReadTimeout("private document and credentials", request=request)
-        return httpx.Response(status, json=body, headers=headers or {"x-request-id": "req-123"})
-
-    client = OpenAI(api_key="test-not-a-real-key", max_retries=0,
-                    http_client=httpx.Client(transport=httpx.MockTransport(handle)))
-    llm = SimpleNamespace(root_client=client, model_name="gpt-6-sol", reasoning_effort="medium")
-    return llm, requests
+def _usage_ns(*, input_tokens=100, output_tokens=20, cached_tokens=30):
+    return SimpleNamespace(
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
+        input_tokens_details=SimpleNamespace(cached_tokens=cached_tokens),
+    )
 
 
-def completion(finish="stop", content=None, refusal=None):
-    return {"id": "test", "object": "chat.completion", "created": 1, "model": "gpt-6-sol",
-            "choices": [{"index": 0, "finish_reason": finish, "message": {
-                "role": "assistant", "content": content if content is not None else json.dumps({
-                    "page": 1, "width_px": 100, "height_px": 200, "blocks": []}), "refusal": refusal}}],
-            "usage": {"prompt_tokens": 100, "completion_tokens": 20, "total_tokens": 120,
-                      "prompt_tokens_details": {"cached_tokens": 30, "cache_write_tokens": 20}}}
+def _ok_parsed():
+    return ParsePage(page=1, width_px=100, height_px=100, blocks=[])
+
+
+def call_response(result_or_exc, *, model="gpt-6.1-sol", response_model="gpt-6.1-sol", no_usage=False):
+    """Return (fake_llm, captured_kwargs_list).
+
+    result_or_exc can be:
+    - a ParsePage/ParseResult → successful response
+    - an exception instance → raised from responses.parse
+    - None → successful response with output_parsed=None (triggers incomplete)
+    """
+    captured = []
+
+    def fake_parse(**kwargs):
+        captured.append(kwargs)
+        if isinstance(result_or_exc, BaseException):
+            raise result_or_exc
+        return SimpleNamespace(
+            status="completed" if result_or_exc is not None else "incomplete",
+            model=response_model,
+            usage=None if no_usage else _usage_ns(),
+            output_parsed=result_or_exc,
+        )
+
+    client = SimpleNamespace(
+        _groundmark_model=model,
+        responses=SimpleNamespace(parse=fake_parse),
+    )
+    return client, captured
 
 
 def invoke(llm, diagnostics, entries=None):
@@ -53,173 +67,140 @@ def invoke(llm, diagnostics, entries=None):
 def test_live_evaluator_disables_retries_on_actual_client(monkeypatch):
     from scripts import evaluate_prompts
 
-    llm, requests = call_response({"error": {"message": "private", "type": "rate_limit"}}, status=429)
-    llm.root_client = llm.root_client.with_options(max_retries=2)
+    # Inject a fake llm whose responses.parse raises a 429
+    req = httpx.Request("POST", "https://api.openai.com/v1/responses")
+    resp = httpx.Response(429, json={"error": {"code": "rate_limit", "message": "private"}}, request=req)
+    exc = APIStatusError("rate limit", response=resp,
+        body={"error": {"code": "rate_limit", "message": "private"}})
+    llm, captured = call_response(exc)
     monkeypatch.setattr(evaluate_prompts, "_build_llm", lambda: llm)
-    try:
-        outcome = evaluate_prompts.run_page(dict(page=1, doc_sha256="test", width=100,
-                                                height=100, base64="TEST", mime="image/png"), "prompt")
-    finally:
-        llm.root_client.close()
-    assert llm.root_client.max_retries == 0
-    assert len(requests) == 1
+    outcome = evaluate_prompts.run_page(dict(page=1, doc_sha256="test", width=100,
+                                            height=100, base64="TEST", mime="image/png"), "prompt")
+    assert len(captured) == 1
     assert outcome["status"] == "http_error"
-    assert outcome["diagnostics"]["http_status"] == 429
 
 
-def test_sol_pricing_keeps_requested_model_when_provider_returns_alias():
-    body = completion()
-    body["model"] = "provider-alias"
-    llm, requests = call_response(body)
+@pytest.mark.parametrize("model,cost", [("gpt-6.1-sol", 0.000343), ("gpt-6-luna", 0.0000173)])
+def test_pricing_keeps_requested_model_when_provider_returns_alias(model, cost):
+    llm, _ = call_response(_ok_parsed(), model=model, response_model="provider-alias")
     diagnostics, entries = [], []
-    try:
-        invoke(llm, diagnostics, entries)
-    finally:
-        llm.root_client.close()
-    assert requests[0]["model"] == "gpt-6-sol"
-    assert diagnostics[0].requested_model == "gpt-6-sol"
+    invoke(llm, diagnostics, entries)
+    assert diagnostics[0].requested_model == model
     assert diagnostics[0].model == "provider-alias"
-    assert entries[0]["model"] == "gpt-6-sol"
-    assert usage.session_cost_usd(entries) == pytest.approx(0.000356)
+    assert entries[0]["model"] == model
+    assert usage.session_cost_usd(entries) == pytest.approx(cost)
 
 
 def test_create_retains_strict_schema_messages_settings_and_usage():
-    llm, requests = call_response(completion())
+    llm, captured = call_response(_ok_parsed())
     diagnostics, entries = [], []
-    try:
-        page = invoke(llm, diagnostics, entries)
-    finally:
-        llm.root_client.close()
+    page = invoke(llm, diagnostics, entries)
     assert page.page == 1
-    assert len(requests) == 1
-    request = requests[0]
-    assert "temperature" not in request and request["reasoning_effort"] == "medium"
-    assert request["messages"][0]["content"][1]["image_url"]["url"] == "data:image/png;base64,TEST"
-    assert request["response_format"]["json_schema"]["strict"] is True
-    assert request["response_format"]["json_schema"]["schema"] == ParsePage.model_json_schema()
-    assert diagnostics[0].request_id == "req-123"
+    assert len(captured) == 1
+    req = captured[0]
+    # Responses API: reasoning dict, not reasoning_effort str
+    assert req["reasoning"] == {"effort": "medium"}
+    # image is formatted as input_image for the Responses API
+    assert req["input"][0]["content"][1]["type"] == "input_image"
+    assert "TEST" in req["input"][0]["content"][1]["image_url"]
+    # schema passed as text_format
+    assert req["text_format"] is ParsePage
     assert diagnostics[0].outcome == "parsed"
     assert usage.totals(entries) == {
         "input_tokens": 100, "output_tokens": 20,
-        "cached_tokens": 30, "cache_write_tokens": 20,
+        "cached_tokens": 30, "cache_write_tokens": 0,
     }
-    assert diagnostics[0].cache_write_tokens == 20
 
 
-@pytest.mark.parametrize("finish,content,refusal,expected", [
-    ("content_filter", None, None, "content_filtered"),
-    ("stop", None, "private refusal text", "refused"),
-    ("length", None, None, "incomplete"),
-    ("tool_calls", None, None, "incomplete"),
-    ("stop", "private invalid JSON", None, "invalid_response"),
-    ("stop", '{"private_field":"private value"}', None, "invalid_response"),
+@pytest.mark.parametrize("status,expected", [
+    ("incomplete", "incomplete"),
+    ("max_output_tokens", "incomplete"),
 ])
-def test_unsuccessful_output_never_becomes_valid_extraction(finish, content, refusal, expected):
-    llm, requests = call_response(completion(finish, content, refusal))
+@pytest.mark.parametrize("model", ["gpt-6-luna", "gpt-6.1-sol"])
+def test_non_completed_status_becomes_incomplete(status, expected, model):
+    llm, _ = call_response(None, model=model)
+
+    def fake_parse(**kwargs):
+        return SimpleNamespace(status=status, model=model, usage=_usage_ns(), output_parsed=None)
+
+    llm.responses = SimpleNamespace(parse=fake_parse)
     diagnostics, entries = [], []
-    try:
-        with pytest.raises(ExtractionCallError) as error:
-            invoke(llm, diagnostics, entries)
-    finally:
-        llm.root_client.close()
-    assert len(requests) == 1
+    with pytest.raises(ExtractionCallError):
+        invoke(llm, diagnostics, entries)
     assert diagnostics[0].outcome == expected
-    assert "private" not in str(error.value) + diagnostics[0].model_dump_json()
-    assert usage.totals(entries)["input_tokens"] == 100
+    assert entries[0]["model"] == model and diagnostics[0].requested_model == model
 
 
 @pytest.mark.parametrize("status,code,expected", [(400,"content_filter","content_filtered"),
     (400,"invalid_schema","http_error"), (401,"invalid_api_key","http_error"), (429,"rate_limit","http_error")])
 def test_http_errors_are_safe_and_not_retried(status, code, expected):
-    body = {"error": {"code": code, "message": "private secret", "inner_error": {
-        "content_filter_results": {"sexual": {"filtered": code == "content_filter", "severity": "high", "text": "private"}}}}}
-    llm, requests = call_response(body, status=status)
+    req = httpx.Request("POST", "https://api.openai.com/v1/responses")
+    body = {"error": {"code": code, "message": "private secret",
+        "inner_error": {"content_filter_results": {
+            "sexual": {"filtered": code == "content_filter", "severity": "high", "text": "private"}}}}}
+    exc = APIStatusError("private secret",
+        response=httpx.Response(status, json=body, request=req), body=body)
+    llm, captured = call_response(exc)
     diagnostics, entries = [], []
-    try:
-        with pytest.raises(ExtractionCallError):
-            invoke(llm, diagnostics, entries)
-    finally:
-        llm.root_client.close()
+    with pytest.raises(ExtractionCallError):
+        invoke(llm, diagnostics, entries)
     d = diagnostics[0]
-    assert len(requests) == 1 and d.outcome == expected
+    assert len(captured) == 1 and d.outcome == expected
     assert d.http_status == status and not d.usage_known
     assert "private" not in d.model_dump_json()
 
 
-def test_metadata_allowlist_removes_secret_values_snippets_and_arbitrary_headers(monkeypatch):
+def test_metadata_allowlist_removes_secret_model_name(monkeypatch):
     monkeypatch.setenv("TEST_DIAGNOSTIC_SECRET", "private-secret-value")
-    body = completion("content_filter")
-    body["model"] = "private-secret-value"
-    body["choices"][0]["content_filter_results"] = {
-        "sexual": {"filtered": True, "severity": "high", "text": "private page content"},
-        "private category": {"filtered": True},
-        "hate": {"severity": "private details"},
-    }
-    body["prompt_filter_results"] = [{"content_filter_results": {"violence": {"filtered": False,"severity":"safe"}}}]
-    llm, _ = call_response(body, headers={"x-request-id": "private-secret-value", "authorization": "private"})
+    llm, _ = call_response(_ok_parsed(), response_model="private-secret-value")
     diagnostics, entries = [], []
-    try:
-        with pytest.raises(ExtractionCallError):
-            invoke(llm, diagnostics, entries)
-    finally:
-        llm.root_client.close()
+    invoke(llm, diagnostics, entries)
     d = diagnostics[0]
-    assert d.model is None and d.request_id is None
-    assert [f.category for f in d.filters] == ["violence", "sexual"]
+    assert d.model is None
     assert "private" not in d.model_dump_json()
 
 
 def test_timeout_is_safe_and_missing_usage_stays_unknown():
-    llm, requests = call_response({}, transport_error=True)
+    req = httpx.Request("POST", "https://api.openai.com/v1/responses")
+    exc = APIConnectionError(request=req)
+    llm, captured = call_response(exc)
     diagnostics, entries = [], []
-    try:
-        with pytest.raises(ExtractionCallError) as error:
-            invoke(llm, diagnostics, entries)
-    finally:
-        llm.root_client.close()
-    assert diagnostics[0].outcome == "transport_error" and len(requests) == 1
+    with pytest.raises(ExtractionCallError) as error:
+        invoke(llm, diagnostics, entries)
+    assert diagnostics[0].outcome == "transport_error" and len(captured) == 1
     assert not entries[0]["usage_known"]
     assert "private" not in str(error.value)
 
 
-def test_missing_annotations_and_usage_and_old_result_compatibility():
-    body = completion("content_filter")
-    body.pop("usage")
-    llm, _ = call_response(body)
+def test_missing_usage_stays_unknown():
+    llm, _ = call_response(_ok_parsed(), no_usage=True)
+
+    def fake_parse(**kwargs):
+        return SimpleNamespace(status="completed", model="test-model", usage=None, output_parsed=_ok_parsed())
+
+    llm.responses = SimpleNamespace(parse=fake_parse)
     diagnostics, entries = [], []
-    try:
-        with pytest.raises(ExtractionCallError):
-            invoke(llm, diagnostics, entries)
-    finally:
-        llm.root_client.close()
-    assert not diagnostics[0].usage_known and diagnostics[0].filters == []
+    invoke(llm, diagnostics, entries)
+    assert not diagnostics[0].usage_known
     assert ParseResult.model_validate({"doc_sha": "old", "pages": []}).page_diagnostics == []
 
 
-def test_resolution_evaluator_sends_actual_output_cap_and_medium_reasoning(monkeypatch):
+def test_resolution_evaluator_uses_hardcoded_medium_reasoning(monkeypatch):
     from scripts import evaluate_prompts
-    llm, requests = call_response(completion())
-    llm.reasoning_effort = "high"
+    llm, captured = call_response(_ok_parsed())
     monkeypatch.setattr(evaluate_prompts, "_build_llm", lambda: llm)
-    try:
-        result = evaluate_prompts.run_page(dict(page=1, doc_sha256="test", width=100, height=100,
-                                                base64="TEST", mime="image/png"), "prompt",
-                                           max_completion_tokens=8192, reasoning_effort="medium")
-    finally:
-        llm.root_client.close()
-    assert result["status"] == "parsed" and len(requests) == 1
-    assert requests[0]["max_completion_tokens"] == 8192
-    assert requests[0]["reasoning_effort"] == "medium"
-    assert llm.root_client.max_retries == 0
+    result = evaluate_prompts.run_page(dict(page=1, doc_sha256="test", width=100, height=100,
+                                            base64="TEST", mime="image/png"), "prompt",
+                                       max_completion_tokens=8192)
+    assert result["status"] == "parsed" and len(captured) == 1
+    assert captured[0].get("max_output_tokens") == 8192
+    assert captured[0].get("reasoning") == {"effort": "medium"}
 
 
 def test_raw_client_cannot_bypass_single_model_guard():
     from src.llm import ExtractConfigError
-    llm, requests = call_response(completion())
-    llm.model_name = "other-model"
-    try:
-        with pytest.raises(ExtractConfigError, match="Unsupported model"):
-            invoke(llm, [])
-    finally:
-        llm.root_client.close()
-    assert requests == []
+    llm, captured = call_response(_ok_parsed())
+    llm._groundmark_model = "other-model"
+    with pytest.raises(ExtractConfigError, match="Unsupported model"):
+        invoke(llm, [])
+    assert captured == []

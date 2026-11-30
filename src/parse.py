@@ -1,5 +1,5 @@
 """Active layout-parsing entry point. `parse_document` processes a page range
-in source order and calls `parse_page` (V3 analysis, strict Sol transcription,
+in source order and calls `parse_page` (V3 analysis, strict model transcription,
 then V3-authoritative reconciliation) once per page. Direct callers
 get `<output_dir>/<doc_sha>.json` by default; the graph disables that write
 and owns selective exports instead. This is the only unconditionally-called
@@ -7,7 +7,7 @@ consumer of src/llm.py's model-call plumbing in the active graph (see
 src/graph.py).
 
 Page-call failures become PageDiagnostic entries so later pages can continue.
-V3 failures retain validated Sol blocks; invalid images and Sol failures still
+V3 failures retain validated parsed blocks; invalid images and model failures still
 fail the page. Source preprocessing and output I/O errors can escape this
 module; the graph reports those as a failed run.
 
@@ -32,7 +32,7 @@ from src.llm import _build_llm, _image_message, _invoke_structured
 from src.config import max_parse_output_tokens, max_table_cells
 from src.preprocess import inspect_source, iter_preprocessed_pages as preprocess_pages
 from src.prompts import render_prompt
-from src.models import DEFAULT_MODEL
+from src.models import DEFAULT_MODEL, PARSING_MODELS
 from src.layout import (ParsePage, ParseResult, LegacyParsePage, LayoutPageArtifact,
                         NormalizedLayoutPage, ReconciliationDetails, ReconcilePolicy, expanded_table_cells)
 from src.layout_detector import LayoutRuntime, LayoutInferenceError, get_layout_runtime
@@ -44,9 +44,9 @@ from src.diagnostics import ExtractionCallError, PageDiagnostic, layout_failure_
 MAX_PARALLEL_PAGES = 1
 
 
-def _layout_error(exc, *, page, stage, diagnostics=None, previous=None):
+def _layout_error(exc, *, page, stage, diagnostics=None, previous=None, model=DEFAULT_MODEL):
     diagnostic = layout_failure_diagnostic(exc, page=page, stage=stage,
-                                           requested_model=DEFAULT_MODEL, previous=previous)
+                                           requested_model=model, previous=previous)
     if diagnostics is not None:
         if previous is not None and diagnostics and diagnostics[-1] is previous:
             diagnostics[-1] = diagnostic
@@ -68,6 +68,7 @@ def _decode_page_image(image_b64, mime, width_px, height_px):
 
 
 def analyze_page_layout(image_b64: str, mime: str, page_number: int, width_px: int, height_px: int, *,
+                        model: str = DEFAULT_MODEL,
                         layout_runtime: LayoutRuntime | None = None,
                         diagnostics: list[PageDiagnostic] | None = None,
                         layout_metadata: list[LayoutPageArtifact] | None = None) -> tuple[NormalizedLayoutPage, str]:
@@ -94,7 +95,7 @@ def analyze_page_layout(image_b64: str, mime: str, page_number: int, width_px: i
             layout_metadata[-1] = layout_metadata[-1].model_copy(update={"guide_contours": contours})
         return layout, text
     except Exception as exc:
-        error = _layout_error(exc, page=page_number, stage=stage, diagnostics=diagnostics)
+        error = _layout_error(exc, page=page_number, stage=stage, diagnostics=diagnostics, model=model)
         if analysis is not None:
             error.diagnostic.layout_device = analysis.device
             error.diagnostic.layout_execution_failures = analysis.execution_failures
@@ -103,13 +104,14 @@ def analyze_page_layout(image_b64: str, mime: str, page_number: int, width_px: i
 
 
 def reconcile_parsed_page(page: ParsePage, layout: NormalizedLayoutPage, *,
+                          model: str = DEFAULT_MODEL,
                           diagnostics: list[PageDiagnostic] | None = None,
                           previous: PageDiagnostic | None = None,
                           reconcile_policy: ReconcilePolicy | None = None) -> tuple[ParsePage, LayoutPageArtifact]:
     """Return reconciled blocks and their artifact, or raise ExtractionCallError.
 
     This helper is strict. The active parser catches layout errors and keeps
-    the validated Sol page; the evaluation runner retains its strict failure
+    the validated parsed page; the evaluation runner retains its strict failure
     behavior. Optional diagnostics preserve provider metadata from previous.
     """
     try:
@@ -127,7 +129,7 @@ def reconcile_parsed_page(page: ParsePage, layout: NormalizedLayoutPage, *,
         return reconciled.page, artifact
     except Exception as exc:
         raise _layout_error(exc, page=page.page, stage="reconciliation",
-                            diagnostics=diagnostics, previous=previous) from None
+                            diagnostics=diagnostics, previous=previous, model=model) from None
 
 
 def _page_context(page: ParsePage) -> str:
@@ -160,11 +162,11 @@ def parse_page(
         width_px: Raster width in pixels.
         height_px: Raster height in pixels.
         diagnostics: Optional collector for safe page diagnostics.
-        model: Supported Sol model identifier.
+        model: Supported parsing model identifier.
         usage_entries: Optional collector for incurred model usage.
         document_context: Bounded text from the preceding successful page.
         total_pages: Number of selected source pages.
-        detailed_layout: Select the detailed Sol response profile.
+        detailed_layout: Select the detailed parsing response profile.
         layout_runtime: Optional injected V3 runtime, useful in offline tests.
         layout_metadata: Optional collector for validated V3 artifacts.
         layout_initialization_failure: Failed preflight diagnostic to reuse
@@ -172,16 +174,16 @@ def parse_page(
         reconcile_policy: Optional validated matching policy.
 
     Returns:
-        Parsed page with Sol content and eligible V3 geometry and order.
+        Parsed page with parsed content and eligible V3 geometry and order.
 
     Raises:
         ValueError: If the model or matching policy is unsupported.
-        ExtractionCallError: If the image or Sol response is invalid or Sol
-            rejects the call. V3 runtime failures use Sol fallback instead.
+        ExtractionCallError: If the image or parsing response is invalid or the model
+            rejects the call. V3 runtime failures use model fallback instead.
 
-    No files are written. Both Sol profiles preserve their content fields.
+    No files are written. Both parsing profiles preserve their content fields.
     """
-    if model != DEFAULT_MODEL:
+    if model not in PARSING_MODELS:
         raise ValueError("Unsupported model")
     if reconcile_policy is not None:
         reconcile_policy.check_active()
@@ -201,11 +203,11 @@ def parse_page(
                         pass
                 except LayoutInferenceError as exc:
                     fallback = None
-                    raise _layout_error(exc, page=page_number, stage="inference") from None
+                    raise _layout_error(exc, page=page_number, stage="inference", model=model) from None
             if fallback is None:
                 layout, given_layout = analyze_page_layout(
                     image_b64, mime, page_number, width_px, height_px, layout_runtime=layout_runtime,
-                    layout_metadata=layout_metadata,
+                    layout_metadata=layout_metadata, model=model,
                 )
         except ExtractionCallError as exc:
             if exc.diagnostic.layout_code == "invalid_image":
@@ -220,7 +222,7 @@ def parse_page(
                 width_px=width_px, height_px=height_px, document_context=document_context, given_layout=given_layout,
             )
         except Exception as exc:
-            raise _layout_error(exc, page=page_number, stage="prompt", diagnostics=diagnostics) from None
+            raise _layout_error(exc, page=page_number, stage="prompt", diagnostics=diagnostics, model=model) from None
         llm = _build_llm(model=model)
         result = _invoke_structured(
             llm, ParsePage if detailed_layout else LegacyParsePage, [_image_message(text, image_b64, mime)], call_name="parse_page",
@@ -235,7 +237,7 @@ def parse_page(
             try:
                 result, artifact = reconcile_parsed_page(
                     result, layout, previous=diagnostics[-1] if diagnostics else None,
-                    reconcile_policy=reconcile_policy,
+                    reconcile_policy=reconcile_policy, model=model,
                 )
                 if layout_metadata is not None:
                     layout_metadata[artifact_index] = artifact.model_copy(update={
@@ -283,11 +285,11 @@ def parse_document(
         path: PDF or raster source path.
         start_page: One-based first source page.
         end_page: Inclusive last page; ``None`` selects through the end.
-        model: Supported Sol model identifier.
+        model: Supported parsing model identifier.
         usage_entries: Optional collector for incurred model usage.
         on_progress: Optional callback for safe preparation and page events.
         output_dir: Directory for the saved JSON when enabled.
-        detailed_layout: Select the detailed Sol response profile.
+        detailed_layout: Select the detailed parsing response profile.
         save_json: Write ``<doc_sha>.json`` under ``output_dir``.
         layout_runtime: Optional injected V3 runtime.
         layout_initialization_failure: Failed preflight to reuse for this run.
@@ -302,10 +304,10 @@ def parse_document(
         OSError: If source or output filesystem access fails.
 
     Each successful page contributes bounded context to the next. V3 failure
-    retains Sol blocks and records a safe diagnostic. Page-call failures leave
+    retains parsed blocks and records a safe diagnostic. Page-call failures leave
     earlier successful pages and incurred usage in the result.
     """
-    if model != DEFAULT_MODEL:
+    if model not in PARSING_MODELS:
         raise ValueError("Unsupported model")
     if reconcile_policy is not None:
         reconcile_policy.check_active()
@@ -388,7 +390,6 @@ def parse_document(
         if outcome[0] is not None:
             successful += 1
             page_context = _page_context(outcome[0])
-            document_context = (document_context + ("\n\n" if document_context else "") + page_context)[-12000:]
         if on_progress:
             artifact = layout_metadata[-1] if layout_metadata and layout_metadata[-1].layout.page == payload["page"] else None
             on_progress({"phase": "page_complete", "completed": len(outcomes), "total": total_selected,
@@ -408,6 +409,7 @@ def parse_document(
     ]
     result = ParseResult(
         doc_sha=doc_sha,
+        model=model,
         extraction_profile="detailed" if detailed_layout else "legacy",
         pages=pages,
         content_filtered_pages=content_filtered_pages,

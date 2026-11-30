@@ -4,7 +4,7 @@ GroundMark turns scanned PDFs and images into grounded Markdown, HTML, JSON, ann
 
 For a first local change, start with [onboarding](ONBOARDING.md) and the [zero-to-mastery tutorial](ZERO-TO-MASTERY.md). The [developer guide](DEVELOPER-GUIDE.md) maps modules and tests; the [contributor runbook](CONTRIBUTOR-RUNBOOK.md) has the change and review checklist.
 
-Send `gpt-6-sol` requests through `src/llm.py`. Keep pages in source order and follow the page image when preceding-page context disagrees with it.
+Send `gpt-6-luna` or `gpt-6.1-sol` parsing requests through `src/llm.py`. Keep pages in source order and follow the page image when preceding-page context disagrees with it.
 
 Keep document chat in `src/chat.py`, with Luna at medium reasoning, evidence checks, and separate answer verification. Store authored model instructions in Markdown. Do not stream or save unverified chat drafts. The optional chat evaluation uses synthetic data and makes paid calls: `uv run --no-project --python .venv\Scripts\python.exe -m scripts.evaluate_chat`.
 
@@ -12,7 +12,7 @@ Layout schema changes must keep older JSON loadable. Presentation filters must n
 
 Keep V3 metadata outside the strict model-facing schemas. Class docstrings on Pydantic models can change generated schema descriptions, so document schema types in the [Python API reference](PYTHON-API.md) unless a schema change is intentional. Use concise Google-style docstrings for new or updated public Python functions and methods.
 
-V3 supplies geometry and order; Sol supplies text, tables, and semantic structure. Preserve every Sol content field on accepted pairs and unmatched blocks. A qualified split/merge pair may be accepted with a review flag; leftovers keep their original Sol blocks or detector-only regions. Runtime or guide failure uses Sol with safe fallback diagnostics. Reconciliation invariant errors are application defects: retain the original Sol page and analysis, mark the document partial, and fix the defect. Test these contracts with injected runtimes and fake Sol responses; ordinary tests must not load weights or make paid calls. New matching policies need old-artifact loading tests and real-page calibration before quality claims.
+V3 supplies geometry and order; the selected parsing model supplies text, tables, and semantic structure. Preserve every parsed content field on accepted pairs and unmatched blocks. A qualified split/merge pair may be accepted with a review flag; leftovers keep their original parsed blocks or detector-only regions. Runtime or guide failure uses the selected parsing model with safe fallback diagnostics. Reconciliation invariant errors are application defects: retain the original parsed page and analysis, mark the document partial, and fix the defect. Test these contracts with injected runtimes and fake parsing responses; ordinary tests must not load weights or make paid calls. New matching policies need old-artifact loading tests and real-page calibration before quality claims.
 
 Detailed layout remains optional because source review found new transcription errors. The [layout evaluation](LAYOUT-EVALUATION.md) records those errors and the word-token scores. That run used the full live-call allowance. A new paid comparison needs a new allowance and output directory. Keep dated reports faithful to their original runs when updating current guidance.
 

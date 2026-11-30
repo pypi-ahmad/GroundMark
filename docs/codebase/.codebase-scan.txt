@@ -1,0 +1,477 @@
+
+=== DIRECTORY TREE (max depth 3, source files only) ===
+.code-review-graph
+.code-review-graph\.gitignore
+.code-review-graph\graph.db
+.code-review-graph\graph.db-shm
+.code-review-graph\graph.db-wal
+.codegraph
+.codegraph\.gitignore
+.codegraph\codegraph.db
+.codegraph\daemon.log
+.codegraph\daemon.pid
+.env.example
+.github
+.github\dependabot.yml
+.github\workflows
+.github\workflows\ci.yml
+.github\workflows\release.yml
+.gitignore
+.pytest_cache
+.pytest_cache\.gitignore
+.pytest_cache\CACHEDIR.TAG
+.pytest_cache\README.md
+.pytest_cache\v
+.pytest_cache\v\cache
+.pytest_cache\v\cache\lastfailed
+.pytest_cache\v\cache\nodeids
+.ua
+.ua\.trash-1790154407
+.ua\.trash-1790154407\assemble-review.json
+.ua\.trash-1790154407\assembled-graph.json
+.ua\.trash-1790154407\batch-0.json
+.ua\.trash-1790154407\batch-1.json
+.ua\.trash-1790154407\batch-2.json
+.ua\.trash-1790154407\batch-3.json
+.ua\.trash-1790154407\batch-4.json
+.ua\.trash-1790154407\batch-5.json
+.ua\.trash-1790154407\batch-6.json
+.ua\.trash-1790154407\batch-7.json
+.ua\.trash-1790154407\batch-8.json
+.ua\.trash-1790154407\batches.json
+.ua\.trash-1790154407\fingerprint-input.json
+.ua\.trash-1790154407\layers.json
+.ua\.trash-1790154407\review.json
+.ua\.trash-1790154407\tmp
+.ua\.trash-1790154407\tmp\assemble_full_graph.py
+.ua\.trash-1790154407\tmp\build_layers.py
+.ua\.trash-1790154407\tmp\build_tour.py
+.ua\.trash-1790154407\tmp\generate_all_batches.py
+.ua\.trash-1790154407\tmp\inspect_extracts.py
+.ua\.trash-1790154407\tmp\list_files.py
+.ua\.trash-1790154407\tmp\ua-file-analyzer-input-0.json
+.ua\.trash-1790154407\tmp\ua-file-analyzer-input-1.json
+.ua\.trash-1790154407\tmp\ua-file-analyzer-input-2.json
+.ua\.trash-1790154407\tmp\ua-file-analyzer-input-3.json
+.ua\.trash-1790154407\tmp\ua-file-analyzer-input-4.json
+.ua\.trash-1790154407\tmp\ua-file-analyzer-input-5.json
+.ua\.trash-1790154407\tmp\ua-file-analyzer-input-6.json
+.ua\.trash-1790154407\tmp\ua-file-analyzer-input-7.json
+.ua\.trash-1790154407\tmp\ua-file-analyzer-input-8.json
+.ua\.trash-1790154407\tmp\ua-file-extract-results-0.json
+.ua\.trash-1790154407\tmp\ua-file-extract-results-1.json
+.ua\.trash-1790154407\tmp\ua-file-extract-results-2.json
+.ua\.trash-1790154407\tmp\ua-file-extract-results-3.json
+.ua\.trash-1790154407\tmp\ua-file-extract-results-4.json
+.ua\.trash-1790154407\tmp\ua-file-extract-results-5.json
+.ua\.trash-1790154407\tmp\ua-file-extract-results-6.json
+.ua\.trash-1790154407\tmp\ua-file-extract-results-7.json
+.ua\.trash-1790154407\tmp\ua-file-extract-results-8.json
+.ua\.trash-1790154407\tmp\ua-import-map-input.json
+.ua\.trash-1790154407\tmp\ua-import-map-output.json
+.ua\.trash-1790154407\tmp\ua-inline-validate.cjs
+.ua\.trash-1790154407\tmp\ua-scan-files.json
+.ua\.trash-1790154407\tour.json
+.ua\.trash-1790159001
+.ua\.trash-1790159001\assemble-review.json
+.ua\.trash-1790159001\assembled-graph.json
+.ua\.trash-1790159001\batch-0.json
+.ua\.trash-1790159001\batch-1.json
+.ua\.trash-1790159001\batch-2.json
+.ua\.trash-1790159001\batch-3.json
+.ua\.trash-1790159001\batch-4.json
+.ua\.trash-1790159001\batch-5.json
+.ua\.trash-1790159001\batch-6.json
+.ua\.trash-1790159001\batch-7.json
+.ua\.trash-1790159001\batch-8.json
+.ua\.trash-1790159001\batches.json
+.ua\.trash-1790159001\fingerprint-input.json
+.ua\.trash-1790159001\layers.json
+.ua\.trash-1790159001\review.json
+.ua\.trash-1790159001\tmp
+.ua\.trash-1790159001\tmp\assemble_full_graph.py
+.ua\.trash-1790159001\tmp\build_layers_v2.py
+.ua\.trash-1790159001\tmp\build_tour.py
+.ua\.trash-1790159001\tmp\changed-files.txt
+.ua\.trash-1790159001\tmp\generate_batches_v2.py
+.ua\.trash-1790159001\tmp\import-map-input.json
+.ua\.trash-1790159001\tmp\import-map-output.json
+.ua\.trash-1790159001\tmp\run_phase2.py
+.ua\.trash-1790159001\tmp\scan-files.json
+.ua\.trash-1790159001\tmp\ua-file-analyzer-input-0.json
+.ua\.trash-1790159001\tmp\ua-file-analyzer-input-1.json
+.ua\.trash-1790159001\tmp\ua-file-analyzer-input-2.json
+.ua\.trash-1790159001\tmp\ua-file-analyzer-input-3.json
+.ua\.trash-1790159001\tmp\ua-file-analyzer-input-4.json
+.ua\.trash-1790159001\tmp\ua-file-analyzer-input-5.json
+.ua\.trash-1790159001\tmp\ua-file-analyzer-input-6.json
+.ua\.trash-1790159001\tmp\ua-file-analyzer-input-7.json
+.ua\.trash-1790159001\tmp\ua-file-analyzer-input-8.json
+.ua\.trash-1790159001\tmp\ua-file-extract-results-0.json
+.ua\.trash-1790159001\tmp\ua-file-extract-results-1.json
+.ua\.trash-1790159001\tmp\ua-file-extract-results-2.json
+.ua\.trash-1790159001\tmp\ua-file-extract-results-3.json
+.ua\.trash-1790159001\tmp\ua-file-extract-results-4.json
+.ua\.trash-1790159001\tmp\ua-file-extract-results-5.json
+.ua\.trash-1790159001\tmp\ua-file-extract-results-6.json
+.ua\.trash-1790159001\tmp\ua-file-extract-results-7.json
+.ua\.trash-1790159001\tmp\ua-file-extract-results-8.json
+.ua\.trash-1790159001\tmp\ua-inline-validate.cjs
+.ua\.trash-1790159001\tour.json
+.ua\.trash-1790172960
+.ua\.trash-1790172960\assemble-review.json
+.ua\.trash-1790172960\assembled-graph.json
+.ua\.trash-1790172960\batch-1.json
+.ua\.trash-1790172960\batch-10.json
+.ua\.trash-1790172960\batch-12.json
+.ua\.trash-1790172960\batch-13.json
+.ua\.trash-1790172960\batch-14.json
+.ua\.trash-1790172960\batch-15.json
+.ua\.trash-1790172960\batch-2.json
+.ua\.trash-1790172960\batch-8.json
+.ua\.trash-1790172960\batch-9.json
+.ua\.trash-1790172960\batch-existing.json
+.ua\.trash-1790172960\batches.json
+.ua\.trash-1790172960\fingerprint-input.json
+.ua\.trash-1790172960\fingerprints-before-refresh.json
+.ua\.trash-1790172960\import-map-current.json
+.ua\.trash-1790172960\layers.json
+.ua\.trash-1790172960\meta-before-refresh.json
+.ua\.trash-1790172960\post-save-review.json
+.ua\.trash-1790172960\review.json
+.ua\.trash-1790172960\scan-current.json
+.ua\.trash-1790172960\scan-result-before-refresh.json
+.ua\.trash-1790172960\tmp
+.ua\.trash-1790172960\tmp\assemble-current-scan-result.cjs
+.ua\.trash-1790172960\tmp\build-architecture-input.cjs
+.ua\.trash-1790172960\tmp\build-batch-14.mjs
+.ua\.trash-1790172960\tmp\build-current-import-input.cjs
+.ua\.trash-1790172960\tmp\build-final-graph.cjs
+.ua\.trash-1790172960\tmp\build-tour-input.cjs
+.ua\.trash-1790172960\tmp\changed-files.txt
+.ua\.trash-1790172960\tmp\prepare-incremental-merge.cjs
+.ua\.trash-1790172960\tmp\prepare-save.cjs
+.ua\.trash-1790172960\tmp\ua-arch-analyze.js
+.ua\.trash-1790172960\tmp\ua-arch-assign.js
+.ua\.trash-1790172960\tmp\ua-arch-input.json
+.ua\.trash-1790172960\tmp\ua-arch-results.json
+.ua\.trash-1790172960\tmp\ua-build-batch-13.cjs
+.ua\.trash-1790172960\tmp\ua-file-analyzer-input-1.json
+.ua\.trash-1790172960\tmp\ua-file-analyzer-input-10.json
+.ua\.trash-1790172960\tmp\ua-file-analyzer-input-12.json
+.ua\.trash-1790172960\tmp\ua-file-analyzer-input-13.json
+.ua\.trash-1790172960\tmp\ua-file-analyzer-input-14.json
+.ua\.trash-1790172960\tmp\ua-file-analyzer-input-15.json
+.ua\.trash-1790172960\tmp\ua-file-analyzer-input-2.json
+.ua\.trash-1790172960\tmp\ua-file-analyzer-input-8.json
+.ua\.trash-1790172960\tmp\ua-file-analyzer-input-9.json
+.ua\.trash-1790172960\tmp\ua-file-extract-results-1.json
+.ua\.trash-1790172960\tmp\ua-file-extract-results-10.json
+.ua\.trash-1790172960\tmp\ua-file-extract-results-12.json
+.ua\.trash-1790172960\tmp\ua-file-extract-results-13.json
+.ua\.trash-1790172960\tmp\ua-file-extract-results-14.json
+.ua\.trash-1790172960\tmp\ua-file-extract-results-15.json
+.ua\.trash-1790172960\tmp\ua-file-extract-results-2.json
+.ua\.trash-1790172960\tmp\ua-file-extract-results-8.json
+.ua\.trash-1790172960\tmp\ua-file-extract-results-9.json
+.ua\.trash-1790172960\tmp\ua-import-map-input-current.json
+.ua\.trash-1790172960\tmp\ua-inline-validate.cjs
+.ua\.trash-1790172960\tmp\ua-tour-analyze.js
+.ua\.trash-1790172960\tmp\ua-tour-input.json
+.ua\.trash-1790172960\tmp\ua-tour-results.json
+.ua\.trash-1790172960\tmp\write-meta.cjs
+.ua\.trash-1790172960\tour.json
+.ua\.understandignore
+.ua\config.json
+.ua\fingerprints.json
+.ua\intermediate
+.ua\intermediate\scan-result.json
+.ua\knowledge-graph.json
+.ua\meta.json
+AGENTS.md
+CLAUDE.md
+docs
+docs\ARCHITECTURE.md
+docs\codebase
+docs\codebase\.codebase-scan.txt
+docs\COMPLIANCE.md
+docs\CONTENT-FILTER-DIAGNOSTICS.md
+docs\CONTRIBUTING.md
+docs\CONTRIBUTOR-RUNBOOK.md
+docs\DEVELOPER-GUIDE.md
+docs\diagrams
+
+=== STACK DETECTION (manifest files) ===
+
+--- pyproject.toml ---
+[build-system]
+requires = ["hatchling==1.32.4"]
+build-backend = "hatchling.build"
+
+[project]
+name = "groundmark"
+version = "1.1.0"
+description = "Grounded document extraction with Markdown, HTML, annotations, and document chat"
+readme = "README.md"
+license = "MIT AND Apache-2.0"
+license-files = ["LICENSE", "LICENSE-PADDLEX"]
+requires-python = ">=3.14"
+dependencies = [
+    "langchain-openai==1.6.2",
+    "langchain-core==1.6.2",
+    "langgraph==1.2.11",
+    "openai==3.13.0",
+    "pydantic==2.13.5",
+    "python-dotenv==1.2.3",
+    "pillow==12.3.0",
+    "streamlit==1.63.0",
+    "pypdfium2==5.13.0",
+]
+
+[project.scripts]
+groundmark = "src.cli:main"
+
+[project.urls]
+Repository = "https://github.com/pypi-ahmad/GroundMark"
+Issues = "https://github.com/pypi-ahmad/GroundMark/issues"
+Releases = "https://github.com/pypi-ahmad/GroundMark/releases"
+
+[project.optional-dependencies]
+layout = [
+    "huggingface-hub==1.33.0",
+    "opencv-python-headless==5.0.0.93",
+    "onnxruntime-gpu[cuda,cudnn]==1.30.0",
+    "numpy==2.5.3",
+]
+
+[dependency-groups]
+dev = ["pytest==9.1.1"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"prompts/runtime" = "src/_runtime_prompts"
+
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/prompts/runtime", "/README.md", "/pyproject.toml", "/LICENSE", "/LICENSE-PADDLEX"]
+
+--- requirements.txt ---
+# Runtime dependencies are defined in pyproject.toml.
+.
+
+--- uv.lock ---
+version = 1
+revision = 3
+requires-python = ">=3.14"
+resolution-markers = [
+    "sys_platform == 'win32'",
+    "sys_platform == 'emscripten'",
+    "sys_platform != 'emscripten' and sys_platform != 'win32'",
+]
+
+[[package]]
+name = "altair"
+version = "6.2.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "jinja2" },
+    { name = "jsonschema" },
+    { name = "narwhals" },
+    { name = "packaging" },
+    { name = "typing-extensions", marker = "python_full_version < '3.15'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/06/a1/5e6cc638a66da48cfc89a79c2f4810dfec00b63385f9b009ab1f069779bb/altair-6.2.2.tar.gz", hash = "sha256:a1ff9d9cfe81c75414641826312b9471780e19d39293ba0b012933f6b6cba0fe", size = 766606, upload-time = "2026-06-23T12:47:13.384Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e3/99/d6031f4f146298951c46b1bf1cc160c2a63f6e44b3c13a30054add100d5f/altair-6.2.2-py3-none-any.whl", hash = "sha256:94014f8ad8617c3cb163d1137359cd6db5ba134b9b46d93cfd8b609fd245a583", size = 797613, upload-time = "2026-06-23T12:47:11.451Z" },
+]
+
+[[package]]
+name = "annotated-types"
+version = "0.8.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/5f/56/a8120250d128bed162cd73c76d45f6ef9991f3e068f62a8ee060afa3104a/annotated_types-0.8.0.tar.gz", hash = "sha256:13b2beaad985e05e2d6407ee4c4f35590b11f8d693a258a561055cac8f64cab7", size = 15893, upload-time = "2026-07-23T20:16:13.995Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/99/91/8acff4f5e50511b911bbccb72b8628a49c68ce14148cd9f6431094859a90/annotated_types-0.8.0-py3-none-any.whl", hash = "sha256:f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0", size = 13427, upload-time = "2026-07-23T20:16:12.938Z" },
+]
+
+[[package]]
+name = "anyio"
+version = "4.15.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "idna" },
+    { name = "typing-extensions", marker = "python_full_version < '3.15'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/a9/d2/f4d173e22df740bc37b1db102b386ba719b66e95b0f0d751f556b387e6d2/anyio-4.15.1.tar.gz", hash = "sha256:9f28306018cbd6d329e64a36d58256edff76dd996fe423bc957326e578b82a94", size = 276966, upload-time = "2026-09-05T10:42:39.44Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/12/b8/4bd346e22b28902df4d651910f5242c28d84e4a5c2435ca5c3f797ed7e2e/anyio-4.15.1-py3-none-any.whl", hash = "sha256:6152fdbbf9a77fdec97731721bebf7c4c44f7c29b424b0065826173efc7ed101", size = 132079, upload-time = "2026-09-05T10:42:37.923Z" },
+]
+
+[[package]]
+name = "attrs"
+version = "26.1.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/9a/8e/82a0fe20a541c03148528be8cac2408564a6c9a0cc7e9171802bc1d26985/attrs-26.1.0.tar.gz", hash = "sha256:d03ceb89cb322a8fd706d4fb91940737b6642aa36998fe130a9bc96c985eff32", size = 952055, upload-time = "2026-03-19T14:22:25.026Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/64/b4/17d4b0b2a2dc85a6df63d1157e028ed19f90d4cd97c36717afef2bc2f395/attrs-26.1.0-py3-none-any.whl", hash = "sha256:c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309", size = 67548, upload-time = "2026-03-19T14:22:23.645Z" },
+]
+
+[[package]]
+name = "certifi"
+version = "2026.7.22"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/a3/c2/24167ea9858356b47a87a50d39908bfdb72ceeefe0041586e704e5376b3a/certifi-2026.7.22.tar.gz", hash = "sha256:741e2c3b351ddf169a738da9f2c048608ff7f2c5cc02f1ebc6b118bb090d5d55", size = 138112, upload-time = "2026-07-22T03:35:12.644Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/0b/a7/71ac2cff56fec219ed242bb11b8efb69fcc4bec75db06fb7bfe35de520e6/certifi-2026.7.22-py3-none-any.whl", hash = "sha256:62f22742b58a1a33014a2b6b706588a8d7e2a88ae7bd1a6ebe8c992928483775", size = 136983, upload-time = "2026-07-22T03:35:11.276Z" },
+]
+
+[[package]]
+name = "charset-normalizer"
+version = "3.5.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/e5/3f/143b048436775b0f76ac3eec145c019e8173ccc2885c8f20319b996d5e83/charset_normalizer-3.5.1.tar.gz", hash = "sha256:6117b84ea48435e5356dc737f5121485c30920ba43375fa7b434fd753df0eac3", size = 171764, upload-time = "2026-08-15T08:20:44.807Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/29/cd/2b812ce5e888f1ce69a5350281e58aab07ae64a958ecae8912f30865718e/charset_normalizer-3.5.1-cp314-cp314-android_24_arm64_v8a.whl", hash = "sha256:774d157f112367ff4abd29019f38f023c24e00e56edc7829c20e358a5a913ad8", size = 212318, upload-time = "2026-08-15T08:18:04.403Z" },
+    { url = "https://files.pythonhosted.org/packages/9e/4a/a6ee107430768a5334e6d63f31f148a04a1a491ef161a1ac9415a73f2fa8/charset_normalizer-3.5.1-cp314-cp314-android_24_x86_64.whl", hash = "sha256:26422d45fd13551cf564c58932f7d72b4f58b93b0fcf18c35ba6be12b46bb102", size = 224897, upload-time = "2026-08-15T08:18:05.997Z" },
+    { url = "https://files.pythonhosted.org/packages/c3/d9/35ae3f64f29d0179c35c3baefe575904df2913dde519129c7f75995a2b1d/charset_normalizer-3.5.1-cp314-cp314-ios_13_0_arm64_iphoneos.whl", hash = "sha256:09a7bba9f739468c8e78c36a75c33768e53cb1959fc638f510454c14683f00d5", size = 194848, upload-time = "2026-08-15T08:18:07.397Z" },
+    { url = "https://files.pythonhosted.org/packages/74/76/f2fc7380f056cc273a53af37f50d08ad54b2c59f61078f31432edcf1c2bd/charset_normalizer-3.5.1-cp314-cp314-ios_13_0_arm64_iphonesimulator.whl", hash = "sha256:4c9548dc78002099910abaebc0a72ac58b7d30931869e0351c09b507dff4ece3", size = 198163, upload-time = "2026-08-15T08:18:08.989Z" },
+    { url = "https://files.pythonhosted.org/packages/e9/40/095ce62fa078483cccc1fa2b36e6bc9580b85422a20ee9f925341c50e44f/charset_normalizer-3.5.1-cp314-cp314-macosx_10_15_universal2.whl", hash = "sha256:c428c6c31eb5f4277d7f8eccaf767fbd548ddd5ce3c8b4f4cbbfab3d96b5904c", size = 341823, upload-time = "2026-08-15T08:18:10.458Z" },
+    { url = "https://files.pythonhosted.org/packages/f1/5a/0e58b1c04a1596e0256f407274a92d5fb2ee21324409d1fab1da48a65b5b/charset_normalizer-3.5.1-cp314-cp314-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:2f06b7eae9dbe77fe1d644ca244dad508de8d302870a43f3c559b521270938a0", size = 242458, upload-time = "2026-08-15T08:18:11.989Z" },
+    { url = "https://files.pythonhosted.org/packages/22/95/b4618ce912e6db0b1aae89ba788e38e8a7eba0f3025cc66e8c0699f977b2/charset_normalizer-3.5.1-cp314-cp314-manylinux2014_armv7l.manylinux_2_17_armv7l.manylinux_2_31_armv7l.whl", hash = "sha256:6b7430cf5728e68f6c462254009a6ef4086e1bea43cf2f57aa9c55fb4f50ff96", size = 226717, upload-time = "2026-08-15T08:18:13.401Z" },
+    { url = "https://files.pythonhosted.org/packages/8a/76/c681192bbda3d55356db5dadd64381d5202b37c6b598fcda5282e88b5d3d/charset_normalizer-3.5.1-cp314-cp314-manylinux2014_ppc64le.manylinux_2_17_ppc64le.manylinux_2_28_ppc64le.whl", hash = "sha256:ab743e9bc90c1f73552ec33e10e3331315acd2c397b36065b591b0181de533cc", size = 266111, upload-time = "2026-08-15T08:18:14.961Z" },
+    { url = "https://files.pythonhosted.org/packages/88/be/55127bfca72c0cff6c022488d140d7c5b04c771e3b72e9bdb4836d54979d/charset_normalizer-3.5.1-cp314-cp314-manylinux2014_s390x.manylinux_2_17_s390x.manylinux_2_28_s390x.whl", hash = "sha256:f6f7deae3feb4edfa2efaf7c574fe88cbf055038a6abdb40188e4fff66d5699f", size = 263128, upload-time = "2026-08-15T08:18:16.515Z" },
+
+[TRUNCATED] Showing first 80 of 1864 lines.
+
+=== ENTRY POINTS ===
+No common entry points found. Check 'main' or 'scripts.start' in manifest files above.
+
+=== LINTING AND FORMATTING CONFIG ===
+No linting or formatting config files found in project root.
+
+=== ENVIRONMENT VARIABLE TEMPLATES ===
+--- .env.example ---
+# GroundMark
+# Empty placeholders only. Never commit .env or real credentials.
+# Configure only what you use; remove unused assignments before loading .env.
+# Empty is not always equivalent to unset and can override working defaults/keys.
+# groundmark loads .env in the current folder, or --env-file PATH.
+# The UI's --workspace option changes its default .env folder.
+# Existing environment variables take precedence.
+# OPENAI_API_KEY is required. Leave REASONING_EFFORT unset for the code default.
+
+OPENAI_API_KEY=
+OPENAI_BASE_URL=
+# Optional resource limits; values must be positive integers.
+# GROUNDMARK_MAX_SOURCE_MIB=100
+# GROUNDMARK_MAX_PAGES=250
+# GROUNDMARK_MAX_IMAGE_PIXELS=50000000
+# GROUNDMARK_MAX_PARSE_OUTPUT_TOKENS=16384
+# Total expanded cells across all tables in one document.
+# GROUNDMARK_MAX_TABLE_CELLS=10000
+# GROUNDMARK_MAX_FIGURES=128
+# GROUNDMARK_MAX_FIGURE_MIB=32
+# Optional; omit to use medium reasoning.
+# REASONING_EFFORT=medium
+# Include V3 dependencies with uv run --extra layout groundmark.
+# Missing dependencies or V3 failures fall back to Sol with safe diagnostics.
+# Streamlit prepares on a valid Parse click, not on upload or tab changes.
+# One model per process; restart after changing layout configuration.
+# Sole weights source: PaddlePaddle/PP-DocLayoutV3_onnx (revision/SHA-256 pinned in code).
+# auto verifies CUDA graph placement and actual execution; cpu skips CUDA entirely.
+# A later CUDA execution failure gets one CPU recovery/retry, then CPU is retained.
+# GROUNDMARK_LAYOUT_DEVICE=auto
+# Optional directory containing pinned ONNX inference.onnx and inference.yml.
+# Old safetensors snapshots are incompatible; they are not modified or migrated.
+# Omit to download on first preparation into the standard Hugging Face user cache.
+# Standard Hub cache configuration is respected; weights must stay out of Git.
+# An invalid/empty override fails V3 preparation; extraction still uses Sol.
+# It never falls back to a download from a different location.
+# GROUNDMARK_LAYOUT_MODEL_DIR=D:\models\pp-doclayout-v3
+
+
+=== TODO / FIXME / HACK (production code only, test dirs excluded) ===
+None found.
+
+=== GIT RECENT COMMITS (last 20) ===
+e626105 docs: simplify developer and V3 guide prose
+fcafb8e docs: strengthen offline onboarding and run guidance
+90e161e docs: document Python parsing and layout APIs
+e1eff86 docs: clarify V3 evidence wording
+5d2f162 docs: simplify API and runbook introductions
+1fde4bc docs: tighten contributor guide prose
+4ea228e docs: rebuild Graphify knowledge graph
+94530c2 docs: refresh interactive architecture diagrams
+f20f7aa docs: add developer onboarding and contributor guides
+442e1f2 docs: clarify layout validation and polygon decoder
+55866d4 release: prepare GroundMark 1.1.0
+ceef3ed Merge pull request #12 from pypi-ahmad/feature/pp-doclayoutv3-onnx-openwiki
+e526a8a chore: keep OpenWiki out of CI
+f2f56c9 docs: initialize source-grounded OpenWiki
+97a52e2 docs: refresh architecture diagrams and visual checks
+68e441f docs: document ONNX layout integration and limits
+6b5b3de feat: integrate PP-DocLayoutV3 ONNX layout runtime
+521f571 Merge pull request #11 from pypi-ahmad/feature/v3-layout-docs-graphs
+13e4271 release: prepare GroundMark 1.0.0
+d5a8378 chore: retain generated graph caches and local artifacts
+
+=== HIGH-CHURN FILES (last 90 days, top 20) ===
+  15 README.md
+  15 docs/RUNBOOK.md
+  11 docs/CONTRIBUTING.md
+   9 docs/ARCHITECTURE.md
+   9 docs/COMPLIANCE.md
+   8 docs/PROMPTS.md
+   7 src/graph.py
+   7 src/layout.py
+   7 src/parse.py
+   7 pyproject.toml
+   7 docs/MODEL.md
+   7 src/ui/app.py
+   7 tests/test_ui_diagnostics.py
+   6 uv.lock
+   6 src/annotate.py
+   6 docs/SOL-RESOLUTION-EVALUATION.md
+   5 docs/PYTHON-API.md
+   5 .env.example
+   5 docs/LAYOUT-EVALUATION.md
+   5 src/markdown.py
+
+=== MONOREPO SIGNALS ===
+No monorepo signals detected.
+
+=== CODE METRICS ===
+Total files scanned: 628
+Total lines of code: 181328
+
+Files by language:
+  Other: 554
+  Python: 71
+  JavaScript: 3
+
+Top 10 largest files:
+.code-review-graph\graph.db: 9948.0KB
+.codegraph\codegraph.db: 5976.0KB
+graphify-out\graph.json: 1797.7KB
+graphify-out\graph.html: 1396.5KB
+docs\diagrams\groundmark-architecture.html: 714.9KB
+docs\diagrams\groundmark-dataflow.html: 713.2KB
+docs\diagrams\groundmark-sequence.html: 712.1KB
+docs\diagrams\groundmark-lifecycle.html: 709.6KB
+docs\diagrams\groundmark-workflow.html: 708.6KB
+.ua\knowledge-graph.json: 378.1KB
+
+=== CI/CD PIPELINES ===
+CI/CD: GitHub Actions
+
+=== CONTAINERS & ORCHESTRATION ===
+No containerization configs detected.
+
+=== SECURITY & COMPLIANCE ===
+No security configs detected.
+
+=== PERFORMANCE & TESTING ===
+No performance testing configs detected.
+
+=== SCAN COMPLETE ===

@@ -30,7 +30,7 @@ byte for byte.
 BadgeCare evidence:
 
 - Request ID: `req_bd16f3fb6b954ec8a7cbbedc6bf4182f`.
-- Returned model: the pre-migration default, not the current `gpt-6-sol`.
+- Returned model: the pre-migration default, not the current `gpt-6.1-sol`.
 - Reported tokens: 2,701 input, 2,216 output, 0 cached.
 - No recognized prompt/completion filter annotations were returned.
 - No rejected completion or refusal text was saved.

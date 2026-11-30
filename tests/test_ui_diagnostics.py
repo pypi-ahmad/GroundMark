@@ -1,4 +1,4 @@
-"""AppTest regressions: Sol only, upload identity, and rerun-safe previews."""
+"""AppTest regressions: model selection, upload identity, and rerun-safe previews."""
 import io
 from pathlib import Path
 from types import SimpleNamespace
@@ -50,7 +50,7 @@ def test_failed_run_shows_current_diagnostics_and_excludes_stale_artifacts(uploa
     assert len(app.expander) == 2 * int(has_diagnostics)
 
 
-def test_sol_only_and_tab_reruns_do_not_repeat_calls(uploaded, monkeypatch):
+def test_model_selection_preserves_results_and_tab_reruns_do_not_repeat_calls(uploaded, monkeypatch):
     from src.ui import clipboard
     monkeypatch.setattr(clipboard, "copy_buttons", lambda **kwargs: None)
     calls = []
@@ -59,13 +59,15 @@ def test_sol_only_and_tab_reruns_do_not_repeat_calls(uploaded, monkeypatch):
     def run(*args, **kwargs):
         calls.append(kwargs["model"])
         kwargs["on_progress"](dict(completed=1, total=1, successful=1, failed=0))
-        return dict(status="parsed", model=kwargs["model"], parse_result=current, markdown="CURRENT",
+        return dict(status="parsed", model=kwargs["model"],
+                    parse_result=current.model_copy(update={"model": kwargs["model"]}), markdown="CURRENT",
                     token_usage=[dict(model=kwargs["model"], input_tokens=1000,
                                       cached_tokens=0, output_tokens=100, usage_known=True)])
 
     monkeypatch.setattr(graph, "run_graph", run)
     app = AppTest.from_file(str(APP)).run()
-    assert not app.selectbox
+    assert app.selectbox(key="parsing_model").options == ["gpt-6-luna", "gpt-6.1-sol"]
+    assert app.selectbox(key="parsing_model").value == "gpt-6-luna"
     app.button[0].click().run()
     assert len(app.get("progress")) == 1
     assert not app.get("iframe")
@@ -73,8 +75,22 @@ def test_sol_only_and_tab_reruns_do_not_repeat_calls(uploaded, monkeypatch):
         app.session_state["preview_tab"] = tab
         app.run()
         assert not app.exception
-    assert calls == ["gpt-6-sol"]
+    assert calls == ["gpt-6-luna"]
     assert len(app.session_state["session_token_usage"]) == 1
+    app.session_state["document_chat"] = [dict(question="old", answer="old", status="answered")]
+    app.selectbox(key="parsing_model").select("gpt-6.1-sol").run()
+    assert not app.exception and calls == ["gpt-6-luna"]
+    assert app.session_state["last_parse_result"]["model"] == "gpt-6-luna"
+    assert app.session_state["last_parse_result"]["parse_result"].model == "gpt-6-luna"
+    assert app.session_state["document_chat"][0]["question"] == "old"
+    assert len(app.session_state["session_token_usage"]) == 1
+    assert any(c.value == "Result model: gpt-6-luna" for c in app.caption)
+    app.button[0].click().run()
+    assert not app.exception and calls == ["gpt-6-luna", "gpt-6.1-sol"]
+    assert app.session_state["last_parse_result"]["model"] == "gpt-6.1-sol"
+    assert app.session_state["document_chat"] == []
+    assert len(app.session_state["session_token_usage"]) == 2
+    assert next(m.value for m in app.metric if m.label == "Session cost") == "$0.0032"
 
 
 def test_same_name_new_bytes_reset_count_and_result(uploaded, monkeypatch):
@@ -273,8 +289,9 @@ def test_preparation_failure_warns_continues_and_retries_only_on_click(uploaded,
     app.session_state["last_parse_result"] = dict(status="stale")
     app.session_state["document_chat"] = [dict(question="old", answer="old")]
     app.button[0].click().run()
-    assert not app.exception and not app.error and "Continuing with Sol blocks" in app.warning[0].value
+    assert not app.exception and not app.error and "Continuing with the selected parsing model" in app.warning[0].value
     assert len(calls) == 1 and calls[0].layout_code == "devices_failed"
+    assert calls[0].requested_model == "gpt-6-luna"
     assert not app.session_state["document_chat"]
     assert app.session_state["last_parse_result"]["status"] == "parsed"
     app.run()

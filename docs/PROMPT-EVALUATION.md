@@ -27,7 +27,7 @@ the corrective round. The run submitted no other pages and used no content-filte
 retry, bypass, model change, or reference-text injection.
 
 These runs used the pre-migration default model and temperature 0, so they do
-not validate the current `gpt-6-sol` setup. They used the same reasoning setting
+not validate the current `gpt-6.1-sol` setup. They used the same reasoning setting
 recorded in each manifest, 1600-pixel rendering, one image per request, and a
 concurrency cap of 50. The code set the LangChain wrapper's retry field after
 creating its SDK client. Later inspection found that the client still allowed
